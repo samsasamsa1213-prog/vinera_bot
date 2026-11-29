@@ -60,31 +60,7 @@ async def contact_handler(message: types.Message):
     user_id = message.from_user.id
     phone = message.contact.phone_number
     username = message.from_user.username or f"user_{user_id}"
-
     try:
-        # Ищем, есть ли уже запись по этому telegram_id
-        response = supabase.table('profiles').select('*').eq('telegram_id', user_id).execute()
-        
-        if len(response.data) > 0:
-            # Если запись есть, просто обновляем номер
-            supabase.table('profiles').update({
-                'phone': phone
-            }).eq('telegram_id', user_id).execute()
-        else:
-            # Если записи нет, создаем новую
-            # (Это нужно для тех, кто зашел в бота, но еще не регистрировался на сайте)
-            supabase.table('profiles').insert({
-                'telegram_id': user_id,
-                'username': username,
-                'phone': phone,
-                'role': 'user'
-            }).execute()
-            
-    except Exception as e:
-        print(f"Supabase error: {e}")
-        await message.answer(f"❌ Ошибка при сохранении: {e}")
-        return
-
     # Убираем клавиатуру и даем кнопку на радар
     await message.answer(
         "✅ Номер подтверждён! Доступ открыт.\n\n"
