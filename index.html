@@ -2,115 +2,95 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>БПЛА РАДАР · CYBER</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#030a0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Vinera Radar</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   :root {
-    --neon: #2ee6d6;
-    --neon-dim: rgba(46,230,214,.5);
-    --amber: #ffc93c;
-    --red: #ff3b5c;
-    --glass: rgba(8,20,28,.75);
-    --glass-border: rgba(46,230,214,.28);
-    --text: #d8fefa;
+    --neon:#2ee6d6; --amber:#ffc93c; --red:#ff3b5c; --blue:#7dd3fc;
+    --glass:rgba(8,20,28,.78); --border:rgba(46,230,214,.28); --text:#d8fefa;
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
   }
-  * { margin:0; padding:0; box-sizing:border-box; }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { height:100%; overflow:hidden; background:#030a0e;
-    font-family:'Segoe UI', Consolas, monospace; color:var(--text); }
-
+    font-family:'Segoe UI', Consolas, monospace; color:var(--text); overscroll-behavior:none; }
   #map { position:absolute; inset:0; background:#030a0e; }
   .leaflet-container { background:#030a0e; }
   .leaflet-control-attribution { display:none; }
-  .leaflet-bar a { background:var(--glass); color:var(--neon); border-color:var(--glass-border); }
-
-  /* киберпанк-оверлей */
+  .leaflet-bar a { background:var(--glass); color:var(--neon); border-color:var(--border); }
   .scanlines { position:absolute; inset:0; pointer-events:none; z-index:500;
-    background:repeating-linear-gradient(0deg, transparent 0 3px, rgba(46,230,214,.03) 3px 4px);
-    mix-blend-mode:overlay; }
+    background:repeating-linear-gradient(0deg, transparent 0 3px, rgba(46,230,214,.03) 3px 4px); }
   .vignette { position:absolute; inset:0; pointer-events:none; z-index:501;
     background:radial-gradient(ellipse at center, transparent 55%, rgba(0,8,12,.78) 100%); }
 
-  /* статус сверху */
-  #status { position:absolute; top:14px; left:50%; transform:translateX(-50%);
-    z-index:700; padding:8px 18px; border-radius:12px;
-    background:var(--glass); border:1px solid var(--glass-border);
-    backdrop-filter:blur(12px); font-size:13px; letter-spacing:.08em; white-space:nowrap;
-    box-shadow:0 0 18px rgba(46,230,214,.15); }
+  #status { position:absolute; top:calc(10px + var(--sat)); left:50%; transform:translateX(-50%);
+    z-index:700; padding:8px 16px; border-radius:12px; max-width:94vw; white-space:nowrap;
+    background:var(--glass); border:1px solid var(--border); backdrop-filter:blur(12px);
+    font-size:12px; letter-spacing:.06em; text-align:center; }
   #status b { color:var(--neon); }
   #status .dot { display:inline-block; width:8px; height:8px; border-radius:50%;
     background:var(--neon); margin-right:8px; box-shadow:0 0 8px var(--neon); animation:blink 1.6s infinite; }
   #status.off .dot { background:var(--red); box-shadow:0 0 8px var(--red); animation:none; }
   @keyframes blink { 50% { opacity:.25; } }
 
-  /* нижняя панель с кнопками */
-  #dock { position:absolute; left:16px; right:16px; bottom:16px; z-index:800;
-    display:flex; flex-direction:column; gap:10px; align-items:stretch; }
-
+  #dock { position:absolute; left:12px; right:12px; bottom:calc(12px + var(--sab)); z-index:800;
+    display:flex; flex-direction:column; gap:10px; }
   #dockBtns { display:flex; gap:10px; }
-  .dockBtn {
-    flex:1; padding:14px; border-radius:14px; cursor:pointer; user-select:none;
-    background:var(--glass); border:1px solid var(--glass-border);
-    backdrop-filter:blur(14px); color:var(--neon); font-weight:700;
-    letter-spacing:.12em; font-size:14px; text-align:center;
-    text-shadow:0 0 8px var(--neon-dim); transition:all .25s;
-    box-shadow:0 0 24px rgba(46,230,214,.10);
-  }
-  .dockBtn:hover { box-shadow:0 0 26px rgba(46,230,214,.35); transform:translateY(-2px); }
-  .dockBtn.active { background:rgba(46,230,214,.14); border-color:var(--neon);
-    box-shadow:0 0 22px rgba(46,230,214,.4); }
+  .dockBtn { flex:1; padding:16px 8px; border-radius:16px; cursor:pointer; user-select:none;
+    background:var(--glass); border:1px solid var(--border); backdrop-filter:blur(14px);
+    color:var(--neon); font-weight:700; letter-spacing:.1em; font-size:14px; text-align:center;
+    transition:all .25s; }
+  .dockBtn:active { transform:scale(.97); }
+  .dockBtn.active { background:rgba(46,230,214,.14); border-color:var(--neon); }
   .dockBtn .cnt { opacity:.7; font-weight:400; font-size:12px; margin-left:6px; }
 
-  /* плашки над кнопками */
-  .sheet { display:none; max-height:36vh; overflow-y:auto;
-    background:var(--glass); border:1px solid var(--glass-border);
-    border-radius:16px; backdrop-filter:blur(14px);
-    box-shadow:0 0 30px rgba(46,230,214,.12);
+  .sheet { display:none; max-height:42vh; overflow-y:auto; background:var(--glass);
+    border:1px solid var(--border); border-radius:16px; backdrop-filter:blur(14px);
     padding:14px; animation:slideUp .3s ease; }
   .sheet.open { display:block; }
   @keyframes slideUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
-  .sheet::-webkit-scrollbar { width:6px; }
-  .sheet::-webkit-scrollbar-thumb { background:var(--glass-border); border-radius:3px; }
+  .sheet::-webkit-scrollbar { width:5px; }
+  .sheet::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+  .sheet h3 { color:var(--neon); font-size:13px; letter-spacing:.12em; margin-bottom:10px; }
 
-  .sheet h3 { color:var(--neon); font-size:13px; letter-spacing:.12em;
-    margin-bottom:10px; text-shadow:0 0 8px var(--neon-dim); }
-
-  /* события */
-  .ev { display:flex; align-items:center; gap:10px; padding:8px 10px; margin:4px 0;
-    border-radius:10px; cursor:pointer; border:1px solid transparent;
-    transition:all .2s; font-size:13px; animation:evIn .3s ease; }
-  @keyframes evIn { from { opacity:0; transform:translateX(-10px); } to { opacity:1; transform:none; } }
-  .ev:hover { background:rgba(46,230,214,.08); border-color:var(--glass-border); }
-  .ev .icon { width:26px; height:26px; flex-shrink:0; display:flex; align-items:center; justify-content:center; }
+  .ev { display:flex; align-items:center; gap:10px; padding:10px; margin:5px 0;
+    border-radius:10px; cursor:pointer; border:1px solid transparent; font-size:13px; }
+  .ev:hover { background:rgba(46,230,214,.08); border-color:var(--border); }
+  .ev .icon { width:26px; height:26px; flex-shrink:0; }
   .ev .time { color:rgba(216,254,250,.5); font-size:11px; min-width:46px; }
   .ev .region { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .ev .tag { font-size:10px; padding:2px 8px; border-radius:8px; letter-spacing:.06em; flex-shrink:0; }
+  .ev .tag { font-size:10px; padding:3px 8px; border-radius:8px; flex-shrink:0; }
   .ev.warn .tag { background:rgba(255,201,60,.15); color:var(--amber); border:1px solid rgba(255,201,60,.4); }
   .ev.danger .tag { background:rgba(255,59,92,.15); color:var(--red); border:1px solid rgba(255,59,92,.4); }
+  .ev.info .tag { background:rgba(125,211,252,.12); color:var(--blue); border:1px solid rgba(125,211,252,.35); }
+  .ev.clear .tag { background:rgba(125,211,252,.12); color:var(--blue); border:1px solid rgba(125,211,252,.35); }
   .ev-empty { padding:16px; text-align:center; opacity:.5; font-size:12px; }
 
-  /* настройки — простые */
   .setRow { display:flex; align-items:center; justify-content:space-between;
-    padding:9px 4px; border-bottom:1px solid rgba(46,230,214,.08); font-size:13px; gap:12px; }
+    padding:10px 4px; border-bottom:1px solid rgba(46,230,214,.08); font-size:13px; gap:12px; }
   .setRow:last-child { border-bottom:none; }
-  .setRow input[type=text], .setRow input[type=number] {
-    width:150px; padding:7px 10px; border-radius:9px;
-    background:rgba(0,15,20,.6); border:1px solid var(--glass-border);
-    color:var(--text); font-family:inherit; font-size:12px; outline:none; text-align:right; }
-  .setRow input:focus { border-color:var(--neon); box-shadow:0 0 8px rgba(46,230,214,.25); }
+  .setRow input[type=text], .setRow input[type=number] { width:150px; padding:9px 10px; border-radius:9px;
+    background:rgba(0,15,20,.6); border:1px solid var(--border); color:var(--text);
+    font-family:inherit; font-size:13px; outline:none; text-align:right; }
+  .setRow input:focus { border-color:var(--neon); }
   .switch { position:relative; width:44px; height:24px; flex-shrink:0; }
   .switch input { display:none; }
   .switch span { position:absolute; inset:0; border-radius:12px; cursor:pointer;
-    background:rgba(0,15,20,.6); border:1px solid var(--glass-border); transition:.25s; }
-  .switch span::before { content:''; position:absolute; top:3px; left:3px;
-    width:16px; height:16px; border-radius:50%; background:rgba(216,254,250,.4); transition:.25s; }
+    background:rgba(0,15,20,.6); border:1px solid var(--border); transition:.25s; }
+  .switch span::before { content:''; position:absolute; top:3px; left:3px; width:16px; height:16px;
+    border-radius:50%; background:rgba(216,254,250,.4); transition:.25s; }
   .switch input:checked + span { background:rgba(46,230,214,.25); border-color:var(--neon); }
   .switch input:checked + span::before { transform:translateX(20px); background:var(--neon); box-shadow:0 0 8px var(--neon); }
   .typeBtns { display:flex; flex-wrap:wrap; gap:8px; padding:6px 0 10px; }
-  .typeBtn { padding:6px 12px; border-radius:9px; cursor:pointer; font-size:12px;
-    border:1px solid var(--glass-border); color:rgba(216,254,250,.55); transition:all .2s; user-select:none; }
-  .typeBtn.on { color:var(--neon); border-color:var(--neon); background:rgba(46,230,214,.12);
-    box-shadow:0 0 10px rgba(46,230,214,.25); }
+  .typeBtn { padding:8px 12px; border-radius:10px; cursor:pointer; font-size:12px;
+    border:1px solid var(--border); color:rgba(216,254,250,.55); user-select:none; }
+  .typeBtn.on { color:var(--neon); border-color:var(--neon); background:rgba(46,230,214,.12); }
+  .brand { text-align:center; font-size:10px; letter-spacing:.3em; opacity:.4; padding-top:8px; }
 </style>
 </head>
 <body>
@@ -135,7 +115,8 @@
     <div class="setRow"><span>Звуковая тревога</span>
       <label class="switch"><input type="checkbox" id="sSound"><span></span></label></div>
     <div class="setRow"><span>Обновление, сек</span>
-      <input type="number" id="sInterval" min="15" max="300" value="60"></div>
+      <input type="number" id="sInterval" min="15" max="300" value="30"></div>
+    <div class="brand">VINERA RADAR</div>
   </div>
   <div id="dockBtns">
     <div class="dockBtn" id="btnEvents">СОБЫТИЯ · 24 Ч <span class="cnt" id="evCount"></span></div>
@@ -147,9 +128,8 @@
 <script>
 'use strict';
 
-/* ================= SVG-ИКОНКИ ================= */
+/* ---------- VINERA RADAR ---------- */
 
-// Дельтакрылый БПЛА (Герань / FP-1) с радарными кольцами
 function droneSVG(color, size) {
   size = size || 46;
   return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
@@ -157,54 +137,46 @@ function droneSVG(color, size) {
       <animate attributeName="r" values="8;19" dur="2s" repeatCount="indefinite"/>
       <animate attributeName="opacity" values=".7;0" dur="2s" repeatCount="indefinite"/>
     </circle>
-    <circle cx="24" cy="24" r="10" stroke="${color}" stroke-width="1" opacity=".5">
-      <animate attributeName="r" values="8;19" dur="2s" begin="1s" repeatCount="indefinite"/>
-      <animate attributeName="opacity" values=".5;0" dur="2s" begin="1s" repeatCount="indefinite"/>
-    </circle>
     <path d="M24 8 L38 30 L26 27 L24 34 L22 27 L10 30 Z" fill="${color}" opacity=".95"/>
-    <path d="M24 8 L24 34" stroke="#030a0e" stroke-width="1" opacity=".5"/>
     <rect x="21.5" y="4" width="5" height="6" rx="1.5" fill="${color}"/>
-    <circle cx="24" cy="6.5" r="1.4" fill="#030a0e"/>
   </svg>`;
 }
-
-// Крылатая ракета с дрожащим выхлопом
 function missileSVG(color, size) {
   size = size || 46;
   return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
     <path d="M24 6 C27 10 28 14 28 20 L28 30 L20 30 L20 20 C20 14 21 10 24 6 Z" fill="${color}" opacity=".95"/>
     <path d="M20 24 L14 32 L20 30 Z" fill="${color}" opacity=".8"/>
     <path d="M28 24 L34 32 L28 30 Z" fill="${color}" opacity=".8"/>
-    <path d="M22 30 L22 34 L24 37 L26 34 L26 30 Z" fill="${color}" opacity=".6"/>
     <path d="M24 37 L24 44" stroke="#ff9a3c" stroke-width="2.5" stroke-linecap="round" opacity=".9">
-      <animate attributeName="opacity" values=".9;.15;.9" dur=".5s" repeatCount="indefinite"/>
-      <animate attributeName="stroke-width" values="2.5;1.5;2.5" dur=".5s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values=".9;.2;.9" dur=".5s" repeatCount="indefinite"/>
     </path>
   </svg>`;
 }
-
-/* ================= ТИПЫ УГРОЗ ================= */
+function clearSVG(color, size) {
+  size = size || 46;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+    <circle cx="24" cy="24" r="12" stroke="${color}" stroke-width="2" opacity=".8"/>
+    <path d="M17 24 L22 29 L31 19" stroke="${color}" stroke-width="3" stroke-linecap="round"/>
+  </svg>`;
+}
 
 const TYPES = {
   uav:             { label:'БПЛА',       color:'#ffc93c', marker:'drone',   level:'warn'   },
-  fpv:             { label:'FPV',        color:'#ffc93c', marker:'drone',   level:'warn'   },
-  flamingo:        { label:'Flamingo',   color:'#ffc93c', marker:'drone',   level:'warn'   },
-  mvsh:            { label:'Шары',       color:'#ffc93c', marker:'drone',   level:'warn'   },
-  uab:             { label:'УАБ',        color:'#ffc93c', marker:'drone',   level:'warn'   },
+  pvo:             { label:'ПВО',        color:'#ff3b5c', marker:'missile', level:'danger' },
+  pvo_prepare:     { label:'ПВО подготовка', color:'#7dd3fc', marker:'missile', level:'info' },
   missile:         { label:'Ракеты',     color:'#ff3b5c', marker:'missile', level:'danger' },
   aviation_missile:{ label:'Авиация',    color:'#ff3b5c', marker:'missile', level:'danger' },
-  pvo:             { label:'ПВО',        color:'#ff3b5c', marker:'missile', level:'danger' },
-  artillery:       { label:'Артиллерия', color:'#ff3b5c', marker:'missile', level:'danger' }
+  artillery:       { label:'Артиллерия', color:'#ff3b5c', marker:'missile', level:'danger' },
+  flamingo:        { label:'Фламинго',   color:'#ffc93c', marker:'drone',   level:'warn'   }
 };
 
-const DEFAULTS = { interval:60, region:'', sound:false, types:Object.keys(TYPES) };
-let cfg = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('radar_cfg') || '{}'));
-function saveCfg() { localStorage.setItem('radar_cfg', JSON.stringify(cfg)); }
+const DEFAULTS = { interval:30, region:'', sound:false, types:Object.keys(TYPES) };
+let cfg = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('vinera_cfg') || '{}'));
+function saveCfg() { localStorage.setItem('vinera_cfg', JSON.stringify(cfg)); }
 
-/* ================= КАРТА ================= */
+/* ---------- КАРТА ---------- */
 
 const map = L.map('map', { zoomControl:true, attributionControl:false, center:[52,40], zoom:4 });
-// тёмная подложка Esri — работает без ключей
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom:16 }).addTo(map);
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom:16, opacity:.8 }).addTo(map);
 
@@ -213,8 +185,8 @@ const markersLayer = L.layerGroup().addTo(map);
 
 async function loadRegions() {
   const sources = [
-    'https://raw.githubusercontent.com/kolen/russia-geojson/master/russia_regions.geojson',
-    'https://code.highcharts.com/mapdata/countries/ru/ru-all.geo.json'
+    'https://raw.githubusercontent.com/SergMichel/russia_geojson/main/russia_regions.geojson',
+    'https://raw.githubusercontent.com/codeforamerica/click_that_hood/master/public/data/russia.geojson'
   ];
   for (const url of sources) {
     try {
@@ -231,9 +203,9 @@ async function loadRegions() {
         }
       }).addTo(map);
       return true;
-    } catch (e) { /* пробуем следующий источник */ }
+    } catch (e) {}
   }
-  console.warn('[карта] контуры регионов не загрузились');
+  console.warn('[Vinera] контуры регионов не загрузились');
   return false;
 }
 
@@ -246,14 +218,15 @@ function normRegion(s) {
 
 const REGION_STYLE = {
   warn:   { color:'#ffc93c', weight:2,   fillColor:'#ffc93c', fillOpacity:.28 },
-  danger: { color:'#ff3b5c', weight:2.5, fillColor:'#ff3b5c', fillOpacity:.38 }
+  danger: { color:'#ff3b5c', weight:2.5, fillColor:'#ff3b5c', fillOpacity:.38 },
+  info:   { color:'#7dd3fc', weight:1.5, fillColor:'#7dd3fc', fillOpacity:.15 }
 };
+const REGION_BASE = { color:'rgba(46,230,214,.35)', weight:1, fillColor:'rgba(46,230,214,.04)', fillOpacity:.4 };
 
 function paintRegion(regionName, level) {
   const layer = regionLayers[normRegion(regionName)];
-  if (!layer) return false;
   const base = REGION_STYLE[level];
-  if (!base) return false;
+  if (!layer || !base) return false;
   layer.setStyle(base);
   let n = 0;
   const iv = setInterval(() => {
@@ -263,67 +236,80 @@ function paintRegion(regionName, level) {
   }, 600);
   return true;
 }
+function resetRegions() { for (const k in regionLayers) regionLayers[k].setStyle(REGION_BASE); }
 
-function resetRegions() {
-  for (const k in regionLayers) {
-    regionLayers[k].setStyle({ color:'rgba(46,230,214,.35)', weight:1, fillColor:'rgba(46,230,214,.04)', fillOpacity:.4 });
-  }
+/* ---------- НОРМАЛИЗАЦИЯ ---------- */
+
+function normalizeApiMarker(m) {
+  if (!m || typeof m !== 'object') return null;
+  const kind = TYPES[m.kind] ? m.kind : 'uav';
+  const coords = m.coordinates || [];
+  return {
+    id: String(m.id ?? Math.random().toString(36).slice(2)),
+    kind, status: m.status || 'danger',
+    region: Array.isArray(m.regions) ? m.regions.join(', ') : String(m.regions || ''),
+    lat: coords[0] != null ? Number(coords[0]) : null,
+    lon: coords[1] != null ? Number(coords[1]) : null,
+    at: m.date ? new Date(m.date) : new Date(),
+    text: '', source: 'radar'
+  };
 }
-
-/* ================= ПАРСИНГ (гибкий) ================= */
-
+function normalizeStored(e) {
+  return {
+    id: String(e.id), kind: TYPES[e.kind] ? e.kind : 'uav',
+    status: e.status || 'danger', region: e.region || '',
+    lat: e.lat != null ? Number(e.lat) : null,
+    lon: e.lon != null ? Number(e.lon) : null,
+    at: e.at ? new Date(e.at) : new Date(),
+    text: e.text || '', source: e.source || 'parser'
+  };
+}
 function pickArray(obj) {
   for (const k of ['markers','events','alerts','items','data'])
     if (Array.isArray(obj[k])) return obj[k];
-  for (const k in obj) if (Array.isArray(obj[k]) && obj[k].length) return obj[k];
   return [];
 }
 
-function normalizeEvent(raw) {
-  const regions = raw.regions || (raw.region ? [raw.region] : raw.districts || []);
-  const kindRaw = (raw.kind || raw.type || '').toString().toLowerCase();
-  let kind = kindRaw;
-  if (!TYPES[kind]) {
-    if (/missile|ракет/i.test(kindRaw)) kind = 'missile';
-    else if (/pvo|пво|artillery|артил/i.test(kindRaw)) kind = 'pvo';
-    else kind = 'uav';
-  }
-  const lat = raw.lat ?? (raw.coordinates ? raw.coordinates[0] : null);
-  const lon = raw.lon ?? (raw.coordinates ? raw.coordinates[1] : null);
-  const t = raw.date || raw.started_at || raw.time || raw.created_at || null;
-  return {
-    id: String(raw.id ?? Math.random().toString(36).slice(2)),
-    kind, region: Array.isArray(regions) ? regions.join(', ') : String(regions),
-    lat: lat != null ? Number(lat) : null,
-    lon: lon != null ? Number(lon) : null,
-    at: t ? new Date(t) : new Date()
-  };
-}
+/* ---------- ИСТОЧНИКИ ДАННЫХ ---------- */
 
-/* ================= ЗАБОР ДАННЫХ (с резервными каналами) ================= */
-
+const API_URL  = 'https://radar-russia.ru/api/state';
+const DATA_URL = 'https://raw.githubusercontent.com/samsasamsa1213-prog/vinera_bot/main/data.json';
 const PROXIES = [
-  u => u,
-  u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
   u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
   u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)
 ];
 
-const API_URL = 'https://radar-russia.ru/api/state';
+async function fetchWithTimeout(url, ms) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try { return await fetch(url, { headers:{ 'Accept':'application/json' }, signal: ctrl.signal }); }
+  finally { clearTimeout(t); }
+}
 
-async function fetchState() {
+// цепочка: прямой API (CORS открыт) → наш data.json с GitHub → прокси
+async function fetchJson() {
   let lastErr;
+  try {
+    const r = await fetchWithTimeout(API_URL, 8000);
+    if (r.ok) return await r.json();
+    lastErr = new Error('HTTP ' + r.status);
+  } catch (e) { lastErr = e; }
+  try {
+    const r = await fetchWithTimeout(DATA_URL + '?t=' + Date.now(), 8000);
+    if (r.ok) return await r.json();
+    lastErr = new Error('HTTP ' + r.status);
+  } catch (e) { lastErr = e; }
   for (const wrap of PROXIES) {
     try {
-      const r = await fetch(wrap(API_URL), { headers:{ 'Accept':'application/json' } });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return await r.json();
+      const r = await fetchWithTimeout(wrap(API_URL), 8000);
+      if (r.ok) return await r.json();
+      lastErr = new Error('HTTP ' + r.status);
     } catch (e) { lastErr = e; }
   }
   throw lastErr || new Error('все каналы недоступны');
 }
 
-/* ================= ЛЕНТА СОБЫТИЙ ================= */
+/* ---------- ЛЕНТА СОБЫТИЙ ---------- */
 
 const feed = [];
 
@@ -332,6 +318,7 @@ function pushFeed(events) {
   for (const ev of events)
     if (!feed.find(f => f.id === ev.id && f.kind === ev.kind)) feed.unshift(ev);
   while (feed.length && feed[feed.length - 1].at.getTime() < cutoff) feed.pop();
+  feed.sort((a, b) => b.at - a.at);
   renderFeed();
 }
 
@@ -341,13 +328,16 @@ function renderFeed() {
   if (!feed.length) { box.innerHTML = '<div class="ev-empty">событий за 24 ч нет</div>'; return; }
   box.innerHTML = feed.slice(0, 80).map(ev => {
     const t = TYPES[ev.kind] || TYPES.uav;
-    const icon = t.marker === 'drone' ? droneSVG(t.color, 24) : missileSVG(t.color, 24);
+    const lvl = ev.status === 'clear' ? 'clear' : t.level;
+    const icon = ev.status === 'clear' ? clearSVG('#7dd3fc', 24)
+      : t.marker === 'drone' ? droneSVG(t.color, 24) : missileSVG(t.color, 24);
     const hh = ev.at.toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
-    return `<div class="ev ${t.level}" data-lat="${ev.lat ?? ''}" data-lon="${ev.lon ?? ''}">
+    const label = ev.status === 'clear' ? 'ОТБОЙ' : t.label;
+    return `<div class="ev ${lvl}" data-lat="${ev.lat ?? ''}" data-lon="${ev.lon ?? ''}">
       <span class="icon">${icon}</span>
       <span class="time">${hh}</span>
-      <span class="region">${ev.region || '—'}</span>
-      <span class="tag">${t.label}</span>
+      <span class="region">${ev.text ? ev.text : (ev.region || '—')}</span>
+      <span class="tag">${label}</span>
     </div>`;
   }).join('');
   box.querySelectorAll('.ev').forEach(el => {
@@ -358,15 +348,14 @@ function renderFeed() {
   });
 }
 
-/* ================= ЗВУК ================= */
+/* ---------- ЗВУК ---------- */
 
 let audioCtx = null;
 function ensureAudio() {
-  try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-  } catch (e) {}
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
 }
 document.addEventListener('click', ensureAudio, { once:true });
+document.addEventListener('touchstart', ensureAudio, { once:true });
 
 function alarmBeep() {
   if (!cfg.sound || !audioCtx) return;
@@ -380,22 +369,29 @@ function alarmBeep() {
   } catch (e) {}
 }
 
-/* ================= ЦИКЛ ОПРОСА ================= */
+/* ---------- ЦИКЛ ОПРОСА ---------- */
 
 let lastIds = new Set();
 
 async function poll() {
   const st = document.getElementById('status');
   const stText = document.getElementById('statusText');
+  st.classList.remove('off');
+  stText.textContent = 'опрос Vinera Radar…';
   try {
-    const json = await fetchState();
-    const rawList = pickArray(json);
+    const json = await fetchJson();
+    let events;
+    if (Array.isArray(json.events)) {
+      events = json.events.map(normalizeStored);      // формат парсера
+    } else {
+      events = pickArray(json).map(normalizeApiMarker).filter(Boolean); // живой API
+    }
     const regionFilter = normRegion(cfg.region);
-    const events = rawList.map(normalizeEvent)
-      .filter(ev => cfg.types.includes(ev.kind))
+    events = events
+      .filter(ev => cfg.types.includes(ev.kind) || ev.status === 'clear')
       .filter(ev => !regionFilter || normRegion(ev.region).includes(regionFilter));
 
-    const fresh = events.filter(ev => !lastIds.has(ev.id + ev.kind));
+    const fresh = events.filter(ev => ev.status !== 'clear' && !lastIds.has(ev.id + ev.kind));
     if (fresh.length && lastIds.size) alarmBeep();
     lastIds = new Set(events.map(ev => ev.id + ev.kind));
 
@@ -403,8 +399,9 @@ async function poll() {
     resetRegions();
     let painted = 0;
     for (const ev of events) {
+      if (ev.status === 'clear') continue;
       const t = TYPES[ev.kind] || TYPES.uav;
-      if (paintRegion(ev.region, t.level)) painted++;
+      if (paintRegion(ev.region, t.level === 'info' ? 'info' : t.level)) painted++;
       if (ev.lat != null && ev.lon != null && !isNaN(ev.lat) && !isNaN(ev.lon)) {
         const icon = L.divIcon({ className:'', iconSize:[46,46],
           html: t.marker === 'drone' ? droneSVG(t.color) : missileSVG(t.color) });
@@ -412,11 +409,10 @@ async function poll() {
       }
     }
     pushFeed(events);
-    st.classList.remove('off');
     stText.innerHTML = `связь есть · маркеров: <b>${events.length}</b> · областей: <b>${painted}</b>`;
   } catch (e) {
     st.classList.add('off');
-    stText.textContent = 'нет связи с радаром — ' + e.message;
+    stText.textContent = 'нет связи — ' + e.message;
     console.error(e);
   }
 }
@@ -428,7 +424,7 @@ function startPolling() {
   timer = setInterval(poll, Math.max(15, Math.min(300, cfg.interval)) * 1000);
 }
 
-/* ================= НИЖНЯЯ ПАНЕЛЬ ================= */
+/* ---------- НИЖНЯЯ ПАНЕЛЬ ---------- */
 
 const btnEvents = document.getElementById('btnEvents');
 const btnSettings = document.getElementById('btnSettings');
@@ -447,8 +443,6 @@ function toggleSheet(which) {
 btnEvents.onclick = () => toggleSheet('events');
 btnSettings.onclick = () => toggleSheet('settings');
 
-/* ================= НАСТРОЙКИ ================= */
-
 function fillSettings() {
   document.getElementById('sRegion').value = cfg.region;
   document.getElementById('sSound').checked = cfg.sound;
@@ -463,16 +457,16 @@ function fillSettings() {
       else cfg.types.push(k);
       b.classList.toggle('on');
       saveCfg();
-      poll(); // сразу перерисовать с новым фильтром
+      poll();
     };
   });
 }
 
 document.getElementById('sSound').onchange = e => { cfg.sound = e.target.checked; saveCfg(); };
 document.getElementById('sRegion').onchange = e => { cfg.region = e.target.value.trim(); saveCfg(); poll(); };
-document.getElementById('sInterval').onchange = e => { cfg.interval = +e.target.value || 60; saveCfg(); startPolling(); };
+document.getElementById('sInterval').onchange = e => { cfg.interval = +e.target.value || 30; saveCfg(); startPolling(); };
 
-/* ================= СТАРТ ================= */
+/* ---------- СТАРТ ---------- */
 
 loadRegions().then(startPolling);
 </script>
