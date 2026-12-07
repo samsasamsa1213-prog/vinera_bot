@@ -1,139 +1,125 @@
 import json
-import hashlib
 import re
+import os
+from datetime import datetime, timezone
+
 import requests
 
-STATE_URL = "https://radar-russia.ru/api/state"
-TG_URL = "https://t.me/s/radarrussiia"
-HEADERS = {"User-Agent": "Mozilla/5.0 (VineraRadar/0.2)", "Accept-Language": "ru"}
+# --- НАСТРОЙКИ ---
+# Имя телеграм-канала с алертами (без @). Проверьте, что совпадает с вашим!
+CHANNEL = "radar_rossii"
+
 DATA_FILE = "data.json"
-FEED_LIMIT = 500
-
-REGION_RE = re.compile(
-    r'.{0,40}?(область|край|республик\w*|автономн\w+ округ|автономн\w+ область|'
-    r'Москва|Санкт-Петербург|Севастополь|Крым|ХМАО|ЯНАО)', re.IGNORECASE)
 
 
-def fetch_state():
-    """Живые маркеры с радара. Если сервер недоступен — не падаем."""
-    try:
-        r = requests.get(STATE_URL, headers=HEADERS, timeout=20)
-        r.raise_for_status()
-        state = r.json()
-    except requests.RequestException as e:
-        print(f"[radar] недоступен: {e}")
-        return [], ""
-    if isinstance(state, list):
-        return state, ""
-    if isinstance(state, dict):
-        updated = state.get("updatedAt") or state.get("updated") or ""
-        for key in ("markers", "events", "alerts", "items", "data"):
-            if isinstance(state.get(key), list):
-                return state[key], updated
-        lists = [v for v in state.values() if isinstance(v, list) and v]
-        return (lists[0] if lists else []), updated
-    return [], ""
+def fetch_channel():
+    """Забирает страницу канала t.me/s/<CHANNEL> (публичный веб-просмотр)."""
+    url = f"https://t.me/s/{CHANNEL}"
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                      "(KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+    }
+    resp = requests.get(url, headers=headers, timeout=30)
+    resp.raise_for_status()
+    return resp.text
 
 
-def normalize_radar(markers: list) -> list:
-    rows = []
-    for m in markers:
-        if not isinstance(m, dict):
+def parse_messages(html):
+    """Вытаскивает из страницы канала время и текст постов."""
+    messages = []
+    # Время поста: <time datetime="2026-12-08T01:30:00+00:00">
+    times = re.findall(r'<time[^>]+datetime="([^"]+)"', html)
+    # Текст поста: блоки с классом tgme_widget_message_text
+    texts = re.findall(
+        r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>',
+        html, re.DOTALL
+    )
+    for i, text in enumerate(texts):
+        # Чистим html-теги
+        clean = re.sub(r"<br\s*/?>", "\n", text)
+        clean = re.sub(r"<[^>]+>", "", clean)
+        clean = clean.replace("&nbsp;", " ").replace("&amp;", "&")
+        clean = clean.replace("&lt;", "<").replace("&gt;", ">")
+        clean = clean.replace("&quot;", '"').replace("#39;", "'")
+        clean = clean.strip()
+        if not clean:
             continue
-        coords = m.get("coordinates") or []
-        regions = m.get("regions") or ([m["region"]] if m.get("region") else [])
-        rows.append({
-            "id": str(m.get("id") or hashlib.md5(json.dumps(m, default=str).encode()).hexdigest()[:12]),
-            "kind": m.get("kind") or "uav",
-            "status": m.get("status") or "danger",
-            "region": ", ".join(regions) if isinstance(regions, list) else str(regions),
-            "lat": coords[0] if len(coords) > 0 else None,
-            "lon": coords[1] if len(coords) > 1 else None,
-            "at": m.get("date") or m.get("time") or "",
-            "text": m.get("text") or "",
-            "source": "radar",
-        })
-    return rows
+        ts = times[i] if i < len(times) else None
+        messages.append({"time": ts, "text": clean})
+    return messages
 
 
-def fetch_telegram() -> list:
-    """Алерты из TG-канала через публичную веб-версию t.me/s/."""
+ALERT_KEYWORDS = ("алерт", "внимание", "сирена", "бпла", "дрон", "шахед",
+                  "атака", "ракет", "угроза", "пкт")
+
+
+def is_alert(text):
+    low = text.lower()
+    return any(k in low for k in ALERT_KEYWORDS)
+
+
+COORD_RE = re.compile(r"(\d{1,2}[.,]\d{3,})\s*[,\s]\s*(\d{1,3}[.,]\d{3,})")
+
+
+def extract_coords(text):
+    m = COORD_RE.search(text)
+    if not m:
+        return None
     try:
-        r = requests.get(TG_URL, headers=HEADERS, timeout=20)
-        r.raise_for_status()
-    except requests.RequestException as e:
-        print(f"[tg] недоступен: {e}")
-        return []
-
-    rows = []
-    blocks = re.findall(
-        r'<div class="tgme_widget_message_text js-message_text"[^>]*>(.*?)</div>',
-        r.text, re.DOTALL)
-    times = re.findall(r'<time datetime="([^"]+)"', r.text)
-
-    for i, block in enumerate(blocks):
-        text = re.sub(r'<br\s*/?>', '\n', block)
-        text = re.sub(r'<[^>]+>', ' ', text)
-        text = re.sub(r'\s+', ' ', text).strip()
-        if not text or len(text) > 400:
-            continue
-
-        low = text.lower()
-        if "отбой" in low:
-            status, kind = "clear", "uav"
-            if "ракетн" in low:
-                kind = "missile"
-        elif "ракетн" in low:
-            status, kind = "danger", "missile"
-        elif "пво" in low:
-            status, kind = "danger", "pvo"
-        elif "артилл" in low:
-            status, kind = "danger", "artillery"
-        elif "бпла" in low or "дрон" in low:
-            status, kind = "danger", "uav"
-        else:
-            continue  # не алерт — пропускаем
-
-        regions = sorted(set(m.group(0).strip() for m in REGION_RE.finditer(text)))
-        at = times[i] if i < len(times) else ""
-        eid = hashlib.md5(f"{text}|{at}".encode()).hexdigest()[:12]
-        rows.append({
-            "id": f"tg_{eid}", "kind": kind, "status": status,
-            "region": ", ".join(regions) or "Россия",
-            "lat": None, "lon": None, "at": at, "text": text, "source": "tg",
-        })
-    print(f"[tg] алертов распознано: {len(rows)}")
-    return rows
-
-
-def load_old() -> dict:
-    try:
-        with open(DATA_FILE, encoding="utf-8") as f:
-            return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        return {"updated": "", "events": []}
+        lat = float(m.group(1).replace(",", "."))
+        lon = float(m.group(2).replace(",", "."))
+        return {"lat": lat, "lon": lon}
+    except ValueError:
+        return None
 
 
 def main():
-    markers, updated = fetch_state()
-    radar_rows = normalize_radar(markers)
-    tg_rows = fetch_telegram()
+    html = fetch_channel()
+    messages = parse_messages(html)
+    alerts = [m for m in messages if is_alert(m["text"])]
+    print(f"[tg] алертов распознано: {len(alerts)}")
 
-    old = load_old()
-    by_id = {e["id"] + e["kind"]: e for e in old.get("events", [])}
-    for e in radar_rows + tg_rows:
-        by_id[e["id"] + e["kind"]] = e
+    # Готовим маркеры радара: координаты из текстов алертов
+    new_markers = []
+    for a in alerts:
+        coords = extract_coords(a["text"])
+        if coords:
+            new_markers.append({
+                "lat": coords["lat"],
+                "lon": coords["lon"],
+                "text": a["text"][:200],
+                "time": a["time"],
+            })
+    print(f"маркеров радара: {len(new_markers)}")
 
-    events = sorted(by_id.values(), key=lambda e: e["at"] or "", reverse=True)[:FEED_LIMIT]
+    # Подгружаем прежние данные и объединяем
+    existing_markers = []
+    if os.path.exists(DATA_FILE):
+        try:
+            with open(DATA_FILE, "r", encoding="utf-8") as f:
+                old = json.load(f)
+            existing_markers = old.get("markers", [])
+        except (json.JSONDecodeError, KeyError):
+            pass
+
+    # Не дублируем старые маркеры
+    seen = {(m.get("lat"), m.get("lon"), m.get("time")) for m in existing_markers}
+    for m in new_markers:
+        key = (m["lat"], m["lon"], m["time"])
+        if key not in seen:
+            existing_markers.append(m)
+            seen.add(key)
+    print(f"всего в хранилище: {len(existing_markers)}")
 
     data = {
-        "updated": updated,
-        "active": len(radar_rows),
-        "events": events,
+        "updated": datetime.now(timezone.utc).isoformat(),
+        "channel": CHANNEL,
+        "alerts": alerts[:50],
+        "markers": existing_markers[-200:],
     }
     with open(DATA_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
-    print(f"маркеров радара: {len(radar_rows)}, всего в хранилище: {len(events)}")
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    print(f"[ok] {DATA_FILE} записан, время: {data['updated']}")
 
 
 if __name__ == "__main__":
