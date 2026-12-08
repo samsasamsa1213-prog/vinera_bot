@@ -31,7 +31,6 @@
       linear-gradient(90deg, rgba(0,229,192,.06) 1px, transparent 1px);
     background-size: 44px 44px; }
 
-  /* ── шапка ── */
   .topbar { position: fixed; top: 14px; left: 14px; right: 14px; z-index: 1000;
     display: flex; align-items: center; gap: 16px; padding: 12px 20px;
     background: var(--glass); backdrop-filter: blur(14px);
@@ -59,7 +58,6 @@
     box-shadow: 0 0 10px var(--neon); animation: blink 1.3s infinite; }
   @keyframes blink { 50% { opacity: .2; } }
 
-  /* ── стеклянные кнопки ── */
   .gbtn { display: inline-flex; align-items: center; gap: 9px;
     padding: 11px 24px; border-radius: 26px; cursor: pointer;
     background: var(--glass2); color: var(--text);
@@ -79,14 +77,12 @@
   @keyframes btnPulse { 50% { box-shadow: 0 0 32px rgba(0,229,192,.75); } }
   .gbtn svg { width: 17px; height: 17px; }
 
-  /* ── легенда ── */
   .legend { background: var(--glass); backdrop-filter: blur(12px);
     border: 1px solid var(--line); border-radius: 14px;
     padding: 10px 14px; font-size: 12px; line-height: 24px; letter-spacing: .5px; }
   .legend i { display: inline-block; width: 11px; height: 11px;
     border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
 
-  /* ── иконки ── */
   .ic-drone { width: 44px; height: 44px;
     filter: drop-shadow(0 0 8px rgba(0,229,255,.8));
     animation: hoverUav 1.7s ease-in-out infinite; cursor: pointer; }
@@ -99,25 +95,35 @@
   @keyframes pulseAlert { 50% { opacity: .3; transform: scale(.9); } }
   .ic-sm { width: 18px; height: 18px; flex-shrink: 0; }
 
-  /* ── шторка ── */
+  /* ── шторка: фиксированная высота при открытии, рабочий скролл, крестик ── */
   .drawer { position: fixed; left: 14px; right: 14px; bottom: 0; z-index: 1100;
     background: var(--glass); backdrop-filter: blur(18px);
     border: 1px solid var(--line); border-bottom: none;
     border-radius: 20px 20px 0 0;
-    transform: translateY(calc(100% - 62px)); transition: transform .4s cubic-bezier(.2,.9,.3,1);
-    max-height: 68vh; display: flex; flex-direction: column;
+    transform: translateY(calc(100% - 62px));
+    transition: transform .4s cubic-bezier(.2,.9,.3,1), height .4s cubic-bezier(.2,.9,.3,1);
+    height: 62px; display: flex; flex-direction: column;
     box-shadow: 0 -6px 40px rgba(0,229,192,.15); }
-  .drawer.open { transform: translateY(0); }
+  .drawer.open { height: 62vh; transform: translateY(0); }
   .grab { min-height: 62px; display: flex; align-items: center; justify-content: center;
-    gap: 14px; cursor: pointer; padding: 10px; flex-shrink: 0; position: relative; }
+    gap: 14px; padding: 10px; flex-shrink: 0; position: relative; }
   .grab-hint { position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
     width: 44px; height: 4px; border-radius: 2px;
     background: rgba(0,229,192,.4); transition: .3s; }
   .drawer.open .grab-hint { width: 28px; background: var(--neon);
     box-shadow: 0 0 8px var(--neon); }
-  .content { overflow-y: auto; padding: 8px 18px 22px; }
+  .close-x { position: absolute; right: 12px; top: 12px; width: 34px; height: 34px;
+    display: none; align-items: center; justify-content: center; cursor: pointer;
+    background: var(--glass2); border: 1px solid var(--line); border-radius: 10px;
+    color: var(--dim); font-size: 18px; line-height: 1; transition: .2s; }
+  .close-x:hover { color: var(--red); border-color: var(--red);
+    box-shadow: 0 0 12px rgba(255,46,99,.4); }
+  .drawer.open .close-x { display: flex; }
+  .content { flex: 1 1 0; min-height: 0; overflow-y: auto;
+    padding: 8px 18px 22px; overscroll-behavior: contain; }
   .content::-webkit-scrollbar { width: 6px; }
-  .content::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+  .content::-webkit-scrollbar-track { background: transparent; }
+  .content::-webkit-scrollbar-thumb { background: rgba(0,229,192,.35); border-radius: 3px; }
 
   .ev { display: flex; align-items: center; gap: 13px; padding: 12px 6px;
     border-bottom: 1px solid rgba(0,229,255,.1); font-size: 14px;
@@ -134,9 +140,6 @@
   .setrow { display: flex; justify-content: space-between; align-items: center;
     padding: 13px 6px; border-bottom: 1px solid rgba(0,229,255,.1);
     font-size: 14px; letter-spacing: .3px; }
-  .setrow select { background: var(--glass2); color: var(--neon);
-    border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px;
-    font-family: inherit; cursor: pointer; outline: none; }
   .switch { position: relative; width: 46px; height: 25px; }
   .switch input { display: none; }
   .switch i { position: absolute; inset: 0; background: var(--glass2);
@@ -148,7 +151,6 @@
   .switch input:checked + i::after { left: 24px; background: var(--neon);
     box-shadow: 0 0 8px var(--neon); }
 
-  /* ── попапы ── */
   .leaflet-popup-content-wrapper { background: rgba(8,18,24,.92);
     backdrop-filter: blur(14px); color: var(--text);
     border: 1px solid var(--line); border-radius: 14px;
@@ -177,7 +179,6 @@
 </head>
 <body>
 
-<!-- SVG-иконки -->
 <svg width="0" height="0" style="position:absolute">
   <defs>
     <g id="drone">
@@ -241,14 +242,15 @@
 </div>
 
 <div class="drawer" id="drawer">
-  <div class="grab" onclick="toggleDrawer()">
-    <div class="grab-hint"></div>
+  <div class="grab">
+    <div class="grab-hint" onclick="toggleDrawer()"></div>
     <button class="gbtn active" id="btnEv" onclick="showTab('ev', event)">
       <svg viewBox="0 0 20 20"><use href="#list"/></svg>События
     </button>
     <button class="gbtn" id="btnSet" onclick="showTab('set', event)">
       <svg viewBox="0 0 20 20"><use href="#gear"/></svg>Настройки
     </button>
+    <button class="close-x" onclick="toggleDrawer()">×</button>
   </div>
   <div class="content" id="tabEv"></div>
   <div class="content" id="tabSet" style="display:none">
@@ -256,12 +258,11 @@
       <label class="switch"><input type="checkbox" id="fUav" onchange="saveSettings()"><i></i></label></div>
     <div class="setrow"><span>Тревоги: ракетная опасность</span>
       <label class="switch"><input type="checkbox" id="fMsl" onchange="saveSettings()"><i></i></label></div>
-    <div class="setrow"><span>Сводки (жёлтые события)</span>
-      <label class="switch"><input type="checkbox" id="fYel" onchange="saveSettings()"><i></i></label></div>
     <div class="setrow"><span>Звуковой сигнал</span>
       <label class="switch"><input type="checkbox" id="fSnd" onchange="saveSettings()"><i></i></label></div>
     <div class="setrow"><span>Период обновления</span>
-      <select id="fInt" onchange="saveSettings()">
+      <select id="fInt" onchange="saveSettings()" style="background:var(--glass2);color:var(--neon);
+        border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-family:inherit;">
         <option value="30">30 секунд</option>
         <option value="60">1 минута</option>
         <option value="300">5 минут</option>
@@ -270,7 +271,7 @@
 </div>
 
 <script>
-/* ═══ Supabase ═══ */
+/* ═══ Supabase (только история событий) ═══ */
 const SUPA_URL = 'https://jckoziwygfslfsrqnqva.supabase.co';
 const SUPA_KEY = 'sb_publishable_Gg3LEIO-hequGbxdxzu4IQ_02MRg3t3';
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
@@ -281,20 +282,51 @@ const GRAY = '#22303a', RED = '#ff2e63', YELLOW = '#ffb020';
 const STATE_NAME = { uav: 'Тревога: БПЛА', missile: 'Ракетная опасность',
                      'uav+missile': 'БПЛА + ракеты' };
 
-let S = { uav: true, msl: true, yel: true, snd: false, int: 60 };
+/* словарь кодов регионов — вшит прямо в сайт, чтобы не зависеть от базы */
+const REGIONS = {
+  'RU-AD':'Адыгея','RU-BA':'Башкортостан','RU-BU':'Бурятия','RU-AL':'Республика Алтай',
+  'RU-DA':'Дагестан','RU-IN':'Ингушетия','RU-KB':'Кабардино-Балкарская Республика',
+  'RU-KL':'Калмыкия','RU-KC':'Карачаево-Черкесская Республика','RU-KR':'Карелия',
+  'RU-KO':'Коми','RU-ME':'Марий Эл','RU-MO':'Мордовия','RU-SA':'Якутия',
+  'RU-SE':'Северная Осетия — Алания','RU-TA':'Татарстан','RU-TY':'Тыва',
+  'RU-UD':'Удмуртская Республика','RU-KK':'Хакасия','RU-CE':'Чеченская Республика',
+  'RU-CU':'Чувашия','UA-43':'Республика Крым',
+  'RU-ALT':'Алтайский край','RU-ZAB':'Забайкальский край','RU-KAM':'Камчатский край',
+  'RU-KDA':'Краснодарский край','RU-KYA':'Красноярский край','RU-PER':'Пермский край',
+  'RU-PRI':'Приморский край','RU-STA':'Ставропольский край','RU-KHA':'Хабаровский край',
+  'RU-AMU':'Амурская область','RU-ARK':'Архангельская область','RU-AST':'Астраханская область',
+  'RU-BEL':'Белгородская область','RU-BRY':'Брянская область','RU-VLA':'Владимирская область',
+  'RU-VGG':'Волгоградская область','RU-VLG':'Вологодская область','RU-VOR':'Воронежская область',
+  'RU-IVA':'Ивановская область','RU-IRK':'Иркутская область','RU-KGD':'Калининградская область',
+  'RU-KLU':'Калужская область','RU-KEM':'Кемеровская область','RU-KIR':'Кировская область',
+  'RU-KOS':'Костромская область','RU-KGN':'Курганская область','RU-KRS':'Курская область',
+  'RU-LEN':'Ленинградская область','RU-LIP':'Липецкая область','RU-MAG':'Магаданская область',
+  'RU-MOW':'Московская область','RU-MUR':'Мурманская область','RU-NIZ':'Нижегородская область',
+  'RU-NGR':'Новгородская область','RU-NVS':'Новосибирская область','RU-OMS':'Омская область',
+  'RU-ORE':'Оренбургская область','RU-ORL':'Орловская область','RU-PNZ':'Пензенская область',
+  'RU-PSK':'Псковская область','RU-ROS':'Ростовская область','RU-RYA':'Рязанская область',
+  'RU-SAM':'Самарская область','RU-SAR':'Саратовская область','RU-SAK':'Сахалинская область',
+  'RU-SVE':'Свердловская область','RU-SMO':'Смоленская область','RU-TAM':'Тамбовская область',
+  'RU-TVE':'Тверская область','RU-TOM':'Томская область','RU-TUL':'Тульская область',
+  'RU-TYU':'Тюменская область','RU-ULY':'Ульяновская область','RU-CHE':'Челябинская область',
+  'RU-YAR':'Ярославская область','RU-MOS':'Москва','RU-SPE':'Санкт-Петербург',
+  'UA-40':'Севастополь','RU-YEV':'Еврейская автономная область','RU-NEN':'Ненецкий автономный округ',
+  'RU-KHM':'Ханты-Мансийский автономный округ — Югра','RU-YAN':'Ямало-Ненецкий автономный округ',
+  'RU-CHU':'Чукотский автономный округ'
+};
+
+let S = { uav: true, msl: true, snd: false, int: 60 };
 try { S = Object.assign(S, JSON.parse(localStorage.getItem('vinera') || '{}')); } catch (e) {}
 function saveSettings() {
-  S.uav = fUav.checked; S.msl = fMsl.checked; S.yel = fYel.checked;
-  S.snd = fSnd.checked; S.int = +fInt.value;
+  S.uav = fUav.checked; S.msl = fMsl.checked; S.snd = fSnd.checked; S.int = +fInt.value;
   localStorage.setItem('vinera', JSON.stringify(S));
   refresh();
 }
 function loadSettings() {
-  fUav.checked = S.uav; fMsl.checked = S.msl; fYel.checked = S.yel;
-  fSnd.checked = S.snd; fInt.value = S.int;
+  fUav.checked = S.uav; fMsl.checked = S.msl; fSnd.checked = S.snd; fInt.value = S.int;
 }
 
-/* ═══ карта: тёмная Esri БЕЗ ключа + запасной спутник ═══ */
+/* ═══ карта: тёмная Esri без ключа + запасной спутник ═══ */
 const map = L.map('map', { zoomControl: false }).setView([55, 45], 4);
 L.control.zoom({ position: 'topright' }).addTo(map);
 
@@ -320,33 +352,37 @@ legend.onAdd = () => {
   const d = L.DomUtil.create('div', 'legend');
   d.innerHTML =
     `<div><i style="background:${GRAY}"></i>Спокойно</div>` +
-    `<div><i style="background:${YELLOW}"></i>БПЛА по сводкам</div>` +
+    `<div><i style="background:${YELLOW}"></i>Событие в истории</div>` +
     `<div><i style="background:${RED}"></i>Объявлена тревога</div>`;
   return d;
 };
 legend.addTo(map);
 
-const layers = {}, codeName = {};
+const byName = {};          /* нормализованное имя → слой */
+const layers = {};
 const uavMarkers = L.layerGroup().addTo(map);
 
-/* ═══ загрузка регионов ═══ */
-fetch(API + '/regions').then(r => r.json()).then(data => {
-  const arr = Array.isArray(data) ? data : (data.regions || []);
-  for (const it of arr) {
-    const code = it.region || it.code;
-    const name = it.name || it.name_ru;
-    if (code && name) codeName[code] = name;
-  }
-}).catch(e => console.error('regions:', e));
+/* нормализация имён для сопоставления geojson и словаря */
+const norm = s => (s || '').toLowerCase()
+  .replace(/ё/g, 'е')
+  .replace(/республика|автономный округ|автономная область|город федерального значения|край|область/g, '')
+  .replace(/[—–()\-]/g, ' ')
+  .replace(/\s+/g, ' ').trim();
 
+/* код региона → нормализованное имя */
+const byCode = {};
+for (const [code, name] of Object.entries(REGIONS)) byCode[code] = norm(name);
+
+/* ═══ загрузка geojson ═══ */
 fetch('regions.geojson').then(r => r.json()).then(geo => {
   L.geoJSON(geo, {
     style: () => ({ color: 'rgba(0,229,255,.35)', weight: 1,
                     fillColor: GRAY, fillOpacity: .8 }),
     onEachFeature: (f, layer) => {
-      const name = f.properties.name || f.properties.NAME || f.properties.region;
-      if (name) layers[name] = layer;
-      layer.on('click', () => regionInfo(name, layer));
+      const raw = f.properties.name || f.properties.NAME || f.properties.region;
+      const n = norm(raw);
+      if (n) { byName[n] = layer; layers[raw] = layer; }
+      layer.on('click', () => regionInfo(raw, layer));
       layer.on('mouseover', e => e.target.setStyle({ weight: 2, color: '#00e5c0' }));
       layer.on('mouseout',  e => e.target.setStyle({ weight: 1, color: 'rgba(0,229,255,.35)' }));
     }
@@ -356,59 +392,57 @@ fetch('regions.geojson').then(r => r.json()).then(geo => {
 });
 
 /* ═══ основной цикл ═══ */
-let events24 = [];
+let events24 = [], active = [];
 
 async function refresh() {
   const since = new Date(Date.now() - 24 * 3600e3).toISOString();
 
-  let rows = [];
   try {
     const { data } = await sb.from('events')
       .select('region, level, created_at')
       .gte('created_at', since)
       .order('created_at', { ascending: false });
-    rows = data || [];
+    events24 = data || [];
   } catch (e) { console.error('supabase:', e); }
-  events24 = rows;
 
-  let active = [];
+  /* активные тревоги — напрямую с открытого API, без ключей */
   try {
     const r = await fetch(API + '/active');
     const j = await r.json();
-    active = j.active || [];
+    active = Array.isArray(j.active) ? j.active
+           : Object.entries(j.active || {}).map(([region, it]) => ({ region, ...it }));
   } catch (e) { console.error('errata:', e); }
 
+  /* статус региона: 2 = тревога сейчас, 1 = есть в истории, 0 = спокойно */
   const status = {};
-  for (const ev of rows) {
-    if (ev.level === 1 && !S.yel) continue;
-    status[ev.region] = Math.max(status[ev.region] || 0, ev.level);
-  }
+  for (const e of events24) status[norm(e.region)] = Math.max(status[norm(e.region)] || 0, 1);
   for (const a of active) {
-    const name = codeName[a.region];
-    if (!name || !a.state || a.state === 'clear') continue;
+    if (!a.state || a.state === 'clear') continue;
     if (a.state === 'missile' && !S.msl) continue;
     if (a.state !== 'missile' && !S.uav) continue;
-    status[name] = 2;
+    const n = byCode[a.region];
+    if (n) status[n] = 2;
   }
 
-  for (const [name, layer] of Object.entries(layers)) {
-    const lv = status[name] || 0;
+  /* покраска: вся область целиком меняет цвет, как на detector-aero */
+  for (const [n, layer] of Object.entries(byName)) {
+    const lv = status[n] || 0;
     layer.setStyle({
       fillColor: lv === 2 ? RED : lv === 1 ? YELLOW : GRAY,
       fillOpacity: lv === 2 ? .65 : .8
     });
     layer.bindTooltip(
-      `${name} — ${lv === 2 ? 'тревога' : lv === 1 ? 'БПЛА по сводкам' : 'спокойно'}`,
+      `${layer._rawName || ''} — ${lv === 2 ? 'тревога' : lv === 1 ? 'событие в истории' : 'спокойно'}`,
       { sticky: true });
   }
 
+  /* метки БПЛА над тревожными областями */
   uavMarkers.clearLayers();
   for (const a of active) {
     if (!a.state || a.state === 'clear') continue;
     if (a.state === 'missile' && !S.msl) continue;
     if (a.state !== 'missile' && !S.uav) continue;
-    const name = codeName[a.region];
-    const layer = layers[name];
+    const layer = byName[byCode[a.region]];
     if (!layer) continue;
     const c = layer.getBounds().getCenter();
     const m = L.marker([c.lat + (Math.random() - .5) * .6,
@@ -418,12 +452,12 @@ async function refresh() {
         html: '<svg viewBox="0 0 32 32" class="ic-drone"><use href="#drone"/></svg>'
       })
     });
-    m.bindPopup(uavPopup(name, a.state));
+    m.bindPopup(uavPopup(REGIONS[a.region] || a.region, a.state));
     uavMarkers.addLayer(m);
   }
 
   if (S.snd && active.some(a => a.state && a.state !== 'clear')) beep();
-  renderEvents(active);
+  renderEvents();
 }
 
 /* ═══ попап БПЛА ═══ */
@@ -444,41 +478,38 @@ function uavPopup(name, state) {
 }
 
 /* ═══ попап региона ═══ */
-function regionInfo(name, layer) {
-  const evs = events24.filter(e => e.region === name);
-  const yel = evs.filter(e => e.level === 1).length;
-  const red = evs.filter(e => e.level === 2).length;
-  const lvl = Math.max(0, ...evs.map(e => e.level));
+function regionInfo(raw, layer) {
+  const n = norm(raw);
+  const evs = events24.filter(e => norm(e.region) === n);
+  const lvl = (status_peek(n) === 2) ? 2 : Math.max(0, ...evs.map(e => e.level), 0);
   const last = evs[0]
     ? new Date(evs[0].created_at).toLocaleString('ru',
         { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
     : '—';
   layer.bindPopup(`
-    <div class="pp-title">${name}</div>
-    <div class="pp-row">Статус: <b>${lvl === 2 ? 'тревога' :
-      lvl === 1 ? 'БПЛА по сводкам' : 'спокойно'}</b></div>
+    <div class="pp-title">${raw}</div>
+    <div class="pp-row">Статус: <b>${lvl === 2 ? 'тревога сейчас' :
+      lvl === 1 ? 'событие в истории' : 'спокойно'}</b></div>
     <div class="pp-row">Событий за 24 ч: <b>${evs.length}</b></div>
-    <div class="pp-row">По сводкам: <b>${yel}</b></div>
-    <div class="pp-row">Тревог: <b>${red}</b></div>
-    <div class="pp-row">Оценка БПЛА в воздухе: <b>~${yel || (lvl === 2 ? 1 : 0)}</b></div>
     <div class="pp-row">Последнее: <b>${last}</b></div>
-    <div class="pp-note">Оценка количества — приблизительная,
-      по числу событий за 24 часа.</div>`).openPopup();
+    <div class="pp-note">Источник активных тревог: errata.page, обновление каждую минуту.</div>`).openPopup();
 }
 
-/* ═══ лента событий ═══ */
-function renderEvents(active) {
+/* ═══ лента событий: тревоги сейчас + история из базы ═══ */
+function renderEvents() {
   const items = [];
 
   for (const a of (active || [])) {
     if (!a.state || a.state === 'clear') continue;
     if (a.state === 'missile' && !S.msl) continue;
     if (a.state !== 'missile' && !S.uav) continue;
-    const nm = codeName[a.region] || a.region;
-    items.push({ lv: 2, text: `${STATE_NAME[a.state]} — ${nm}`, time: 'сейчас' });
+    const nm = REGIONS[a.region] || a.region;
+    const t = a.since
+      ? new Date(a.since).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })
+      : 'сейчас';
+    items.push({ lv: 2, text: `${STATE_NAME[a.state] || 'Тревога'} — ${nm}`, time: t });
   }
   for (const e of events24) {
-    if (e.level === 1 && !S.yel) continue;
     const t = new Date(e.created_at).toLocaleString('ru',
       { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     items.push({ lv: e.level,
@@ -487,7 +518,7 @@ function renderEvents(active) {
   }
 
   if (!items.length) {
-    tabEv.innerHTML = '<div class="empty">Событий пока нет.<br>Радар продолжает следить.</div>';
+    tabEv.innerHTML = '<div class="empty">Тревог нет.<br>Радар продолжает следить.</div>';
     return;
   }
 
@@ -499,6 +530,14 @@ function renderEvents(active) {
       <span class="r">${i.text}</span>
       <span class="t">${i.time}</span>
     </div>`).join('');
+}
+
+function status_peek(n) {
+  for (const a of active) {
+    if (!a.state || a.state === 'clear') continue;
+    if (byCode[a.region] === n) return 2;
+  }
+  return 0;
 }
 
 /* ═══ интерфейс ═══ */
