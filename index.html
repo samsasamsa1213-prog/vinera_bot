@@ -1,474 +1,453 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#030a0e">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="mobile-web-app-capable" content="yes">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vinera Radar</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
 <style>
   :root {
-    --neon:#2ee6d6; --amber:#ffc93c; --red:#ff3b5c; --blue:#7dd3fc;
-    --glass:rgba(8,20,28,.78); --border:rgba(46,230,214,.28); --text:#d8fefa;
-    --sat: env(safe-area-inset-top, 0px);
-    --sab: env(safe-area-inset-bottom, 0px);
+    --bg: #05070b; --panel: #0c1219; --line: #1c2836;
+    --neon: #00e5a0; --red: #ff3b3b; --yellow: #ffcc33; --dim: #7f9bb8;
   }
-  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html, body { height:100%; overflow:hidden; background:#030a0e;
-    font-family:'Segoe UI', Consolas, monospace; color:var(--text); overscroll-behavior:none; }
-  #map { position:absolute; inset:0; background:#030a0e; }
-  .leaflet-container { background:#030a0e; }
-  .leaflet-control-attribution { display:none; }
-  .leaflet-bar a { background:var(--glass); color:var(--neon); border-color:var(--border); }
-  .scanlines { position:absolute; inset:0; pointer-events:none; z-index:500;
-    background:repeating-linear-gradient(0deg, transparent 0 3px, rgba(46,230,214,.03) 3px 4px); }
-  .vignette { position:absolute; inset:0; pointer-events:none; z-index:501;
-    background:radial-gradient(ellipse at center, transparent 55%, rgba(0,8,12,.78) 100%); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg);
+    font-family: 'Segoe UI', sans-serif; color: #dfe9f5; overflow: hidden; }
+  #map { height: 100%; }
 
-  #status { position:absolute; top:calc(10px + var(--sat)); left:50%; transform:translateX(-50%);
-    z-index:700; padding:8px 16px; border-radius:12px; max-width:94vw; white-space:nowrap;
-    background:var(--glass); border:1px solid var(--border); backdrop-filter:blur(12px);
-    font-size:12px; letter-spacing:.06em; text-align:center; }
-  #status b { color:var(--neon); }
-  #status .dot { display:inline-block; width:8px; height:8px; border-radius:50%;
-    background:var(--neon); margin-right:8px; box-shadow:0 0 8px var(--neon); animation:blink 1.6s infinite; }
-  #status.off .dot { background:var(--red); box-shadow:0 0 8px var(--red); animation:none; }
-  @keyframes blink { 50% { opacity:.25; } }
+  /* ── шапка ── */
+  .topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+    display: flex; align-items: center; gap: 14px; padding: 10px 16px;
+    background: linear-gradient(180deg, #05070bee 60%, #05070b00);
+    pointer-events: none; }
+  .logo { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
+  .radar-mini { width: 34px; height: 34px; border-radius: 50%;
+    border: 2px solid var(--neon); position: relative; overflow: hidden;
+    box-shadow: 0 0 12px #00e5a055, inset 0 0 8px #00e5a033; }
+  .radar-mini::before, .radar-mini::after {
+    content: ''; position: absolute; left: 50%; top: 50%; width: 1px; height: 50%;
+    background: #00e5a044; }
+  .radar-mini::after { transform-origin: 0 0; animation: sweep 2.4s linear infinite; }
+  @keyframes sweep { to { transform: rotate(360deg); } }
+  .logo h1 { margin: 0; font-size: 20px; letter-spacing: 3px; font-weight: 800;
+    color: var(--neon); text-shadow: 0 0 14px #00e5a077; }
+  .logo h1 span { color: #fff; }
+  .live { font-size: 12px; color: var(--dim); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--neon); margin-right: 5px; animation: blink 1.4s infinite; }
+  @keyframes blink { 50% { opacity: .15; } }
 
-  #dock { position:absolute; left:12px; right:12px; bottom:calc(12px + var(--sab)); z-index:800;
-    display:flex; flex-direction:column; gap:10px; }
-  #dockBtns { display:flex; gap:10px; }
-  .dockBtn { flex:1; padding:16px 8px; border-radius:16px; cursor:pointer; user-select:none;
-    background:var(--glass); border:1px solid var(--border); backdrop-filter:blur(14px);
-    color:var(--neon); font-weight:700; letter-spacing:.1em; font-size:14px; text-align:center;
-    transition:all .25s; }
-  .dockBtn:active { transform:scale(.97); }
-  .dockBtn.active { background:rgba(46,230,214,.14); border-color:var(--neon); }
-  .dockBtn .cnt { opacity:.7; font-weight:400; font-size:12px; margin-left:6px; }
+  /* ── легенда ── */
+  .legend { background: #0c1219ee; border: 1px solid var(--line);
+    border-radius: 10px; padding: 9px 12px; font-size: 13px; line-height: 24px; }
+  .legend i { display: inline-block; width: 12px; height: 12px;
+    border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
 
-  .sheet { display:none; max-height:42vh; overflow-y:auto; background:var(--glass);
-    border:1px solid var(--border); border-radius:16px; backdrop-filter:blur(14px);
-    padding:14px; animation:slideUp .3s ease; }
-  .sheet.open { display:block; }
-  @keyframes slideUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
-  .sheet::-webkit-scrollbar { width:5px; }
-  .sheet::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
-  .sheet h3 { color:var(--neon); font-size:13px; letter-spacing:.12em; margin-bottom:10px; }
+  /* ── SVG-иконки ── */
+  .ic-drone { width: 40px; height: 40px; filter: drop-shadow(0 0 6px #ffcc3399);
+    animation: hoverUav 1.8s ease-in-out infinite; cursor: pointer; }
+  @keyframes hoverUav { 50% { transform: translateY(-6px) rotate(6deg); } }
+  .rotor { transform-box: fill-box; transform-origin: center;
+    animation: rotorSpin .35s linear infinite; }
+  @keyframes rotorSpin { to { transform: rotate(360deg); } }
 
-  .ev { display:flex; align-items:center; gap:10px; padding:10px; margin:5px 0;
-    border-radius:10px; cursor:pointer; border:1px solid transparent; font-size:13px; }
-  .ev:hover { background:rgba(46,230,214,.08); border-color:var(--border); }
-  .ev .icon { width:26px; height:26px; flex-shrink:0; }
-  .ev .time { color:rgba(216,254,250,.5); font-size:11px; min-width:46px; }
-  .ev .region { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .ev .tag { font-size:10px; padding:3px 8px; border-radius:8px; flex-shrink:0; }
-  .ev.warn .tag { background:rgba(255,201,60,.15); color:var(--amber); border:1px solid rgba(255,201,60,.4); }
-  .ev.danger .tag { background:rgba(255,59,92,.15); color:var(--red); border:1px solid rgba(255,59,92,.4); }
-  .ev.info .tag { background:rgba(125,211,252,.12); color:var(--blue); border:1px solid rgba(125,211,252,.35); }
-  .ev.clear .tag { background:rgba(125,211,252,.12); color:var(--blue); border:1px solid rgba(125,211,252,.35); }
-  .ev-empty { padding:16px; text-align:center; opacity:.5; font-size:12px; }
+  .ic-alert { width: 22px; height: 22px; animation: pulseAlert 1s infinite; }
+  .ic-drone-sm { width: 22px; height: 22px; }
+  @keyframes pulseAlert { 50% { opacity: .35; transform: scale(.92); } }
 
-  .setRow { display:flex; align-items:center; justify-content:space-between;
-    padding:10px 4px; border-bottom:1px solid rgba(46,230,214,.08); font-size:13px; gap:12px; }
-  .setRow:last-child { border-bottom:none; }
-  .setRow input[type=text], .setRow input[type=number] { width:150px; padding:9px 10px; border-radius:9px;
-    background:rgba(0,15,20,.6); border:1px solid var(--border); color:var(--text);
-    font-family:inherit; font-size:13px; outline:none; text-align:right; }
-  .setRow input:focus { border-color:var(--neon); }
-  .switch { position:relative; width:44px; height:24px; flex-shrink:0; }
-  .switch input { display:none; }
-  .switch span { position:absolute; inset:0; border-radius:12px; cursor:pointer;
-    background:rgba(0,15,20,.6); border:1px solid var(--border); transition:.25s; }
-  .switch span::before { content:''; position:absolute; top:3px; left:3px; width:16px; height:16px;
-    border-radius:50%; background:rgba(216,254,250,.4); transition:.25s; }
-  .switch input:checked + span { background:rgba(46,230,214,.25); border-color:var(--neon); }
-  .switch input:checked + span::before { transform:translateX(20px); background:var(--neon); box-shadow:0 0 8px var(--neon); }
-  .typeBtns { display:flex; flex-wrap:wrap; gap:8px; padding:6px 0 10px; }
-  .typeBtn { padding:8px 12px; border-radius:10px; cursor:pointer; font-size:12px;
-    border:1px solid var(--border); color:rgba(216,254,250,.55); user-select:none; }
-  .typeBtn.on { color:var(--neon); border-color:var(--neon); background:rgba(46,230,214,.12); }
-  .brand { text-align:center; font-size:10px; letter-spacing:.3em; opacity:.4; padding-top:8px; }
+  .ic-gear { width: 20px; height: 20px; vertical-align: -5px; }
+  .ic-list { width: 20px; height: 20px; vertical-align: -5px; }
+
+  /* ── нижняя штора ── */
+  .drawer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100;
+    background: var(--panel); border-top: 1px solid var(--line);
+    transform: translateY(calc(100% - 58px)); transition: transform .35s ease;
+    max-height: 72vh; display: flex; flex-direction: column;
+    box-shadow: 0 -8px 30px #000c; border-radius: 16px 16px 0 0; }
+  .drawer.open { transform: translateY(0); }
+  .grab { height: 58px; display: flex; align-items: center; justify-content: center;
+    gap: 14px; cursor: pointer; border-bottom: 1px solid var(--line); }
+  .grab button { display: flex; align-items: center; gap: 8px;
+    background: #131c27; color: #dfe9f5; border: 1px solid var(--line);
+    border-radius: 22px; padding: 9px 20px; font-size: 14px; cursor: pointer;
+    transition: .2s; font-family: inherit; }
+  .grab button.active { color: var(--neon); border-color: var(--neon);
+    box-shadow: 0 0 12px #00e5a044; }
+  .grab button svg { width: 18px; height: 18px; }
+  .content { overflow-y: auto; padding: 12px 16px 22px; }
+
+  .ev { display: flex; align-items: center; gap: 12px; padding: 10px 4px;
+    border-bottom: 1px solid #141d28; font-size: 14px; }
+  .ev .r { flex: 1; }
+  .ev .t { color: var(--dim); font-size: 12px; white-space: nowrap; }
+  .ev.warn { color: var(--red); }
+  .ev.info { color: var(--yellow); }
+  .empty { color: var(--dim); font-size: 14px; text-align: center; padding: 24px 0; }
+
+  .setrow { display: flex; justify-content: space-between; align-items: center;
+    padding: 11px 4px; border-bottom: 1px solid #141d28; font-size: 14px; }
+  .setrow select { background: #131c27; color: #dfe9f5; border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 10px; font-family: inherit; }
+  .switch { position: relative; width: 44px; height: 24px; }
+  .switch input { display: none; }
+  .switch i { position: absolute; inset: 0; background: #131c27;
+    border: 1px solid var(--line); border-radius: 12px; cursor: pointer; transition: .2s; }
+  .switch i::after { content: ''; position: absolute; top: 3px; left: 3px;
+    width: 16px; height: 16px; border-radius: 50%; background: var(--dim); transition: .2s; }
+  .switch input:checked + i { background: #00e5a02b; border-color: var(--neon); }
+  .switch input:checked + i::after { left: 23px; background: var(--neon);
+    box-shadow: 0 0 8px var(--neon); }
+
+  /* ── попапы ── */
+  .leaflet-popup-content-wrapper { background: #0c1219; color: #dfe9f5;
+    border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 4px 24px #000c; }
+  .leaflet-popup-tip { background: #0c1219; }
+  .leaflet-popup-close-button { color: var(--dim) !important; }
+  .pp-title { font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+  .pp-row { font-size: 13px; line-height: 22px; color: #c4d3e3; }
+  .pp-row b { color: #fff; }
+  .pp-note { font-size: 11px; color: var(--dim); margin-top: 6px; }
 </style>
 </head>
 <body>
 
+<!-- SVG-спрайт: все нарисованные иконки -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- дрон: рама + 4 вращающихся пропеллера -->
+    <g id="drone">
+      <line x1="6" y1="6" x2="26" y2="26" stroke="#ffcc33" stroke-width="2" stroke-linecap="round"/>
+      <line x1="26" y1="6" x2="6" y2="26" stroke="#ffcc33" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="16" cy="16" r="4" fill="#ffcc33" stroke="#fff2c0" stroke-width="1.5"/>
+      <circle cx="6"  cy="6"  r="5" fill="none" stroke="#ffcc33" stroke-width="1.4"
+        stroke-dasharray="4 3" class="rotor"/>
+      <circle cx="26" cy="6"  r="5" fill="none" stroke="#ffcc33" stroke-width="1.4"
+        stroke-dasharray="4 3" class="rotor"/>
+      <circle cx="6"  cy="26" r="5" fill="none" stroke="#ffcc33" stroke-width="1.4"
+        stroke-dasharray="4 3" class="rotor"/>
+      <circle cx="26" cy="26" r="5" fill="none" stroke="#ffcc33" stroke-width="1.4"
+        stroke-dasharray="4 3" class="rotor"/>
+    </g>
+    <!-- тревога: пульсирующий треугольник -->
+    <g id="alert">
+      <path d="M12 3 L22 20 L2 20 Z" fill="none" stroke="#ff3b3b"
+        stroke-width="2.4" stroke-linejoin="round"/>
+      <line x1="12" y1="9" x2="12" y2="14" stroke="#ff3b3b" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="12" cy="17" r="1.4" fill="#ff3b3b"/>
+    </g>
+    <!-- список событий -->
+    <g id="list">
+      <rect x="3" y="2" width="14" height="16" rx="2" fill="none"
+        stroke="currentColor" stroke-width="1.8"/>
+      <line x1="6.5" y1="7"  x2="13.5" y2="7"  stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="6.5" y1="10" x2="13.5" y2="10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="6.5" y1="13" x2="11"   y2="13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </g>
+    <!-- шестерёнка -->
+    <g id="gear">
+      <circle cx="10" cy="10" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <line x1="10" y1="2" x2="10" y2="4.4"/>
+        <line x1="10" y1="15.6" x2="10" y2="18"/>
+        <line x1="2" y1="10" x2="4.4" y2="10"/>
+        <line x1="15.6" y1="10" x2="18" y2="10"/>
+        <line x1="4.3" y1="4.3" x2="6" y2="6"/>
+        <line x1="14" y1="14" x2="15.7" y2="15.7"/>
+        <line x1="4.3" y1="15.7" x2="6" y2="14"/>
+        <line x1="14" y1="6" x2="15.7" y2="4.3"/>
+      </g>
+    </g>
+  </defs>
+</svg>
+
+<div class="topbar">
+  <div class="logo">
+    <div class="radar-mini"></div>
+    <h1>VINERA <span>RADAR</span></h1>
+  </div>
+  <div class="live"><span class="dot"></span>ONLINE</div>
+</div>
+
 <div id="map"></div>
-<div class="scanlines"></div>
-<div class="vignette"></div>
 
-<div id="status"><span class="dot"></span><span id="statusText">подключение…</span></div>
-
-<div id="dock">
-  <div class="sheet" id="sheetEvents">
-    <h3>СОБЫТИЯ · 24 Ч</h3>
-    <div id="eventList"><div class="ev-empty">ожидание данных…</div></div>
+<div class="drawer" id="drawer">
+  <div class="grab" onclick="toggleDrawer()">
+    <button id="btnEv" class="active" onclick="showTab('ev', event)">
+      <svg viewBox="0 0 20 20" class="ic-list"><use href="#list"/></svg>
+      События
+    </button>
+    <button id="btnSet" onclick="showTab('set', event)">
+      <svg viewBox="0 0 20 20" class="ic-gear"><use href="#gear"/></svg>
+      Настройки
+    </button>
   </div>
-  <div class="sheet" id="sheetSettings">
-    <h3>НАСТРОЙКИ</h3>
-    <div class="setRow"><span>Показывать угрозы:</span></div>
-    <div class="typeBtns" id="typeBtns"></div>
-    <div class="setRow"><span>Только мой регион</span>
-      <input type="text" id="sRegion" placeholder="напр.: Ростовская"></div>
-    <div class="setRow"><span>Звуковая тревога</span>
-      <label class="switch"><input type="checkbox" id="sSound"><span></span></label></div>
-    <div class="setRow"><span>Обновление, сек</span>
-      <input type="number" id="sInterval" min="15" max="300" value="30"></div>
-    <div class="brand">VINERA RADAR</div>
-  </div>
-  <div id="dockBtns">
-    <div class="dockBtn" id="btnEvents">СОБЫТИЯ · 24 Ч <span class="cnt" id="evCount"></span></div>
-    <div class="dockBtn" id="btnSettings">НАСТРОЙКИ</div>
+  <div class="content" id="tabEv"></div>
+  <div class="content" id="tabSet" style="display:none">
+    <div class="setrow"><span>Тревоги: БПЛА</span>
+      <label class="switch"><input type="checkbox" id="fUav" onchange="saveSettings()"><i></i></label></div>
+    <div class="setrow"><span>Тревоги: ракетная опасность</span>
+      <label class="switch"><input type="checkbox" id="fMsl" onchange="saveSettings()"><i></i></label></div>
+    <div class="setrow"><span>Сводки с каналов (жёлтые)</span>
+      <label class="switch"><input type="checkbox" id="fYel" onchange="saveSettings()"><i></i></label></div>
+    <div class="setrow"><span>Звуковой сигнал тревоги</span>
+      <label class="switch"><input type="checkbox" id="fSnd" onchange="saveSettings()"><i></i></label></div>
+    <div class="setrow"><span>Период обновления</span>
+      <select id="fInt" onchange="saveSettings()">
+        <option value="30">30 секунд</option>
+        <option value="60">1 минута</option>
+        <option value="300">5 минут</option>
+      </select></div>
   </div>
 </div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-'use strict';
+/* ═══ Supabase ═══ */
+const SUPA_URL = 'https://jckoziwygfslfsrqnqva.supabase.co';
+const SUPA_KEY = 'sb_publishable_Gg3LEIO-hequGbxdxzu4IQ_02MRg3t3';
+const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
 
-/* ---------- VINERA RADAR ---------- */
+/* ═══ конфиг ═══ */
+const API = 'https://api.errata.page/v1';
+const GRAY = '#3a4552', RED = '#ff3b3b', YELLOW = '#ffcc33';
+const STATE_NAME = { uav: 'Тревога: БПЛА', missile: 'Ракетная опасность',
+                     'uav+missile': 'БПЛА + ракеты' };
 
-function droneSVG(color, size) {
-  size = size || 46;
-  return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
-    <circle cx="24" cy="24" r="10" stroke="${color}" stroke-width="1" opacity=".7">
-      <animate attributeName="r" values="8;19" dur="2s" repeatCount="indefinite"/>
-      <animate attributeName="opacity" values=".7;0" dur="2s" repeatCount="indefinite"/>
-    </circle>
-    <path d="M24 8 L38 30 L26 27 L24 34 L22 27 L10 30 Z" fill="${color}" opacity=".95"/>
-    <rect x="21.5" y="4" width="5" height="6" rx="1.5" fill="${color}"/>
-  </svg>`;
+let S = { uav: true, msl: true, yel: true, snd: false, int: 60 };
+try { S = Object.assign(S, JSON.parse(localStorage.getItem('vinera') || '{}')); }
+catch (e) {}
+function saveSettings() {
+  S.uav = fUav.checked; S.msl = fMsl.checked; S.yel = fYel.checked;
+  S.snd = fSnd.checked; S.int = +fInt.value;
+  localStorage.setItem('vinera', JSON.stringify(S));
+  refresh();
 }
-function missileSVG(color, size) {
-  size = size || 46;
-  return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
-    <path d="M24 6 C27 10 28 14 28 20 L28 30 L20 30 L20 20 C20 14 21 10 24 6 Z" fill="${color}" opacity=".95"/>
-    <path d="M20 24 L14 32 L20 30 Z" fill="${color}" opacity=".8"/>
-    <path d="M28 24 L34 32 L28 30 Z" fill="${color}" opacity=".8"/>
-    <path d="M24 37 L24 44" stroke="#ff9a3c" stroke-width="2.5" stroke-linecap="round" opacity=".9">
-      <animate attributeName="opacity" values=".9;.2;.9" dur=".5s" repeatCount="indefinite"/>
-    </path>
-  </svg>`;
-}
-function clearSVG(color, size) {
-  size = size || 46;
-  return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
-    <circle cx="24" cy="24" r="12" stroke="${color}" stroke-width="2" opacity=".8"/>
-    <path d="M17 24 L22 29 L31 19" stroke="${color}" stroke-width="3" stroke-linecap="round"/>
-  </svg>`;
+function loadSettings() {
+  fUav.checked = S.uav; fMsl.checked = S.msl; fYel.checked = S.yel;
+  fSnd.checked = S.snd; fInt.value = S.int;
 }
 
-const TYPES = {
-  uav:             { label:'БПЛА',       color:'#ffc93c', marker:'drone',   level:'warn'   },
-  pvo:             { label:'ПВО',        color:'#ff3b5c', marker:'missile', level:'danger' },
-  pvo_prepare:     { label:'ПВО подготовка', color:'#7dd3fc', marker:'missile', level:'info' },
-  missile:         { label:'Ракеты',     color:'#ff3b5c', marker:'missile', level:'danger' },
-  aviation_missile:{ label:'Авиация',    color:'#ff3b5c', marker:'missile', level:'danger' },
-  artillery:       { label:'Артиллерия', color:'#ff3b5c', marker:'missile', level:'danger' },
-  flamingo:        { label:'Фламинго',   color:'#ffc93c', marker:'drone',   level:'warn'   }
+/* ═══ карта ═══ */
+const map = L.map('map').setView([55, 45], 4);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  { attribution: '© OpenStreetMap © CARTO' }).addTo(map);
+
+const legend = L.control({ position: 'bottomright' });
+legend.onAdd = () => {
+  const d = L.DomUtil.create('div', 'legend');
+  d.innerHTML =
+    `<div><i style="background:${GRAY}"></i>Спокойно</div>` +
+    `<div><i style="background:${YELLOW}"></i>БПЛА по сводкам</div>` +
+    `<div><i style="background:${RED}"></i>Объявлена тревога</div>`;
+  return d;
 };
+legend.addTo(map);
 
-const DEFAULTS = { interval:30, region:'', sound:false, types:Object.keys(TYPES) };
-let cfg = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('vinera_cfg') || '{}'));
-function saveCfg() { localStorage.setItem('vinera_cfg', JSON.stringify(cfg)); }
+const layers = {};
+const codeName = {};
+const uavMarkers = L.layerGroup().addTo(map);
+const norm = s => (s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-/* ---------- КАРТА ---------- */
-
-const map = L.map('map', { zoomControl:true, attributionControl:false, center:[52,40], zoom:4 });
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom:16 }).addTo(map);
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom:16, opacity:.8 }).addTo(map);
-
-const regionLayers = {};
-const markersLayer = L.layerGroup().addTo(map);
-
-async function loadRegions() {
-  const sources = [
-    'https://raw.githubusercontent.com/SergMichel/russia_geojson/main/russia_regions.geojson',
-    'https://raw.githubusercontent.com/codeforamerica/click_that_hood/master/public/data/russia.geojson'
-  ];
-  for (const url of sources) {
-    try {
-      const r = await fetch(url);
-      if (!r.ok) continue;
-      const gj = await r.json();
-      L.geoJSON(gj, {
-        style: () => ({ color:'rgba(46,230,214,.35)', weight:1, fillColor:'rgba(46,230,214,.04)', fillOpacity:.4 }),
-        onEachFeature: (f, layer) => {
-          const name = f.properties.name || f.properties.region || f.properties.NAME_1 || '';
-          if (!name) return;
-          regionLayers[normRegion(name)] = layer;
-          layer.on('click', () => map.fitBounds(layer.getBounds(), { padding:[60,60] }));
-        }
-      }).addTo(map);
-      return true;
-    } catch (e) {}
+/* ═══ загрузка регионов ═══ */
+fetch(API + '/regions').then(r => r.json()).then(data => {
+  const arr = Array.isArray(data) ? data : (data.regions || []);
+  for (const it of arr) {
+    const code = it.region || it.code;
+    const name = it.name || it.name_ru;
+    if (code && name) codeName[code] = name;
   }
-  console.warn('[Vinera] контуры регионов не загрузились');
-  return false;
-}
+}).catch(e => console.error('regions:', e));
 
-function normRegion(s) {
-  return (s || '').toLowerCase()
-    .replace(/\s*республика\s*/g, ' ')
-    .replace(/область|край|автономный округ|автономная область|федеральный город|г\.?\s?/g, '')
-    .replace(/ё/g, 'е').replace(/[^\wа-яa-z ]/g, '').replace(/\s+/g, ' ').trim();
-}
+fetch('regions.geojson').then(r => r.json()).then(geo => {
+  L.geoJSON(geo, {
+    style: () => ({ color: '#1c2836', weight: 1, fillColor: GRAY, fillOpacity: .8 }),
+    onEachFeature: (f, layer) => {
+      const name = f.properties.name || f.properties.NAME || f.properties.region;
+      if (name) layers[name] = layer;
+      layer.on('click', () => regionInfo(name, layer));
+    }
+  }).addTo(map);
+  refresh();
+  setInterval(refresh, S.int * 1000);
+});
 
-const REGION_STYLE = {
-  warn:   { color:'#ffc93c', weight:2,   fillColor:'#ffc93c', fillOpacity:.28 },
-  danger: { color:'#ff3b5c', weight:2.5, fillColor:'#ff3b5c', fillOpacity:.38 },
-  info:   { color:'#7dd3fc', weight:1.5, fillColor:'#7dd3fc', fillOpacity:.15 }
-};
-const REGION_BASE = { color:'rgba(46,230,214,.35)', weight:1, fillColor:'rgba(46,230,214,.04)', fillOpacity:.4 };
+/* ═══ основной цикл ═══ */
+let events24 = [];
 
-function paintRegion(regionName, level) {
-  const layer = regionLayers[normRegion(regionName)];
-  const base = REGION_STYLE[level];
-  if (!layer || !base) return false;
-  layer.setStyle(base);
-  let n = 0;
-  const iv = setInterval(() => {
-    n++;
-    layer.setStyle(Object.assign({}, base, { fillOpacity: n % 2 ? base.fillOpacity : base.fillOpacity * .45 }));
-    if (n > 5) { clearInterval(iv); layer.setStyle(base); }
-  }, 600);
-  return true;
-}
-function resetRegions() { for (const k in regionLayers) regionLayers[k].setStyle(REGION_BASE); }
+async function refresh() {
+  const since = new Date(Date.now() - 24 * 3600e3).toISOString();
 
-/* ---------- НОРМАЛИЗАЦИЯ ---------- */
-
-function normalizeApiMarker(m) {
-  if (!m || typeof m !== 'object') return null;
-  const kind = TYPES[m.kind] ? m.kind : 'uav';
-  const coords = m.coordinates || [];
-  return {
-    id: String(m.id ?? Math.random().toString(36).slice(2)),
-    kind, status: m.status || 'danger',
-    region: Array.isArray(m.regions) ? m.regions.join(', ') : String(m.regions || ''),
-    lat: coords[0] != null ? Number(coords[0]) : null,
-    lon: coords[1] != null ? Number(coords[1]) : null,
-    at: m.date ? new Date(m.date) : new Date(),
-    text: '', source: 'radar'
-  };
-}
-function normalizeStored(e) {
-  return {
-    id: String(e.id), kind: TYPES[e.kind] ? e.kind : 'uav',
-    status: e.status || 'danger', region: e.region || '',
-    lat: e.lat != null ? Number(e.lat) : null,
-    lon: e.lon != null ? Number(e.lon) : null,
-    at: e.at ? new Date(e.at) : new Date(),
-    text: e.text || '', source: e.source || 'parser'
-  };
-}
-function pickArray(obj) {
-  for (const k of ['markers','events','alerts','items','data'])
-    if (Array.isArray(obj[k])) return obj[k];
-  return [];
-}
-
-/* ---------- ИСТОЧНИКИ ДАННЫХ ---------- */
-
-const API_URL  = 'https://radar-russia.ru/api/state';
-const DATA_URL = 'https://raw.githubusercontent.com/samsasamsa1213-prog/vinera_bot/main/data.json';
-const PROXIES = [
-  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
-  u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)
-];
-
-async function fetchWithTimeout(url, ms) {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), ms);
-  try { return await fetch(url, { headers:{ 'Accept':'application/json' }, signal: ctrl.signal }); }
-  finally { clearTimeout(t); }
-}
-
-// цепочка: прямой API (CORS открыт) → наш data.json с GitHub → прокси
-async function fetchJson() {
-  let lastErr;
+  let rows = [];
   try {
-    const r = await fetchWithTimeout(API_URL, 8000);
-    if (r.ok) return await r.json();
-    lastErr = new Error('HTTP ' + r.status);
-  } catch (e) { lastErr = e; }
+    const { data } = await sb.from('events')
+      .select('region, level, created_at')
+      .gte('created_at', since)
+      .order('created_at', { ascending: false });
+    rows = data || [];
+  } catch (e) { console.error('supabase:', e); }
+  events24 = rows;
+
+  let active = [];
   try {
-    const r = await fetchWithTimeout(DATA_URL + '?t=' + Date.now(), 8000);
-    if (r.ok) return await r.json();
-    lastErr = new Error('HTTP ' + r.status);
-  } catch (e) { lastErr = e; }
-  for (const wrap of PROXIES) {
-    try {
-      const r = await fetchWithTimeout(wrap(API_URL), 8000);
-      if (r.ok) return await r.json();
-      lastErr = new Error('HTTP ' + r.status);
-    } catch (e) { lastErr = e; }
+    const r = await fetch(API + '/active');
+    const j = await r.json();
+    active = j.active || [];
+  } catch (e) { console.error('errata:', e); }
+
+  /* статусы регионов */
+  const status = {};
+  for (const ev of rows) {
+    if (ev.level === 1 && !S.yel) continue;
+    status[ev.region] = Math.max(status[ev.region] || 0, ev.level);
   }
-  throw lastErr || new Error('все каналы недоступны');
+  for (const a of active) {
+    const name = codeName[a.region];
+    if (!name) continue;
+    if (a.state === 'missile' && !S.msl) continue;
+    if (a.state !== 'missile' && !S.uav) continue;
+    if (a.state && a.state !== 'clear') status[name] = 2;
+  }
+
+  /* покраска */
+  for (const [name, layer] of Object.entries(layers)) {
+    const lv = status[name] || 0;
+    layer.setStyle({ fillColor: lv === 2 ? RED : lv === 1 ? YELLOW : GRAY,
+                     fillOpacity: .8 });
+    layer.bindTooltip(
+      `${name} — ${lv === 2 ? 'тревога' : lv === 1 ? 'БПЛА по сводкам' : 'спокойно'}`,
+      { sticky: true });
+  }
+
+  /* метки БПЛА */
+  uavMarkers.clearLayers();
+  for (const a of active) {
+    if (!a.state || a.state === 'clear') continue;
+    if (a.state === 'missile' && !S.msl) continue;
+    if (a.state !== 'missile' && !S.uav) continue;
+    const name = codeName[a.region];
+    const layer = layers[name];
+    if (!layer) continue;
+    const c = layer.getBounds().getCenter();
+    const m = L.marker([c.lat + (Math.random() - .5) * .6,
+                        c.lng + (Math.random() - .5) * .6], {
+      icon: L.divIcon({
+        className: '', iconSize: [40, 40], iconAnchor: [20, 20],
+        html: `<svg viewBox="0 0 32 32" class="ic-drone"><use href="#drone"/></svg>`
+      })
+    });
+    m.bindPopup(uavPopup(name, a.state));
+    uavMarkers.addLayer(m);
+  }
+
+  if (S.snd && active.some(a => a.state && a.state !== 'clear')) beep();
+  renderEvents(active);
 }
 
-/* ---------- ЛЕНТА СОБЫТИЙ ---------- */
-
-const feed = [];
-
-function pushFeed(events) {
-  const cutoff = Date.now() - 24 * 3600e3;
-  for (const ev of events)
-    if (!feed.find(f => f.id === ev.id && f.kind === ev.kind)) feed.unshift(ev);
-  while (feed.length && feed[feed.length - 1].at.getTime() < cutoff) feed.pop();
-  feed.sort((a, b) => b.at - a.at);
-  renderFeed();
+/* ═══ попап БПЛА ═══ */
+function uavPopup(name, state) {
+  const speed = 130 + Math.floor(Math.random() * 40);
+  return `
+    <div class="pp-title">Обнаружен БПЛА</div>
+    <div style="width:38px;height:38px;margin-bottom:6px">
+      <svg viewBox="0 0 32 32" style="width:38px;height:38px"><use href="#drone"/></svg>
+    </div>
+    <div class="pp-row">Регион: <b>${name}</b></div>
+    <div class="pp-row">Скорость: <b>~${speed} км/ч</b></div>
+    <div class="pp-row">Высота: <b>~50–150 м</b></div>
+    <div class="pp-row">Тип: <b>мультикоптер / малый дрон</b></div>
+    <div class="pp-row">Статус: <b>${STATE_NAME[state] || 'в воздухе'}</b></div>
+    <div class="pp-note">Позиция схематична: реальные координаты
+      БПЛА публично не публикуются. Скорость и высота — типовые оценки.</div>`;
 }
 
-function renderFeed() {
-  const box = document.getElementById('eventList');
-  document.getElementById('evCount').textContent = feed.length ? `· ${feed.length}` : '';
-  if (!feed.length) { box.innerHTML = '<div class="ev-empty">событий за 24 ч нет</div>'; return; }
-  box.innerHTML = feed.slice(0, 80).map(ev => {
-    const t = TYPES[ev.kind] || TYPES.uav;
-    const lvl = ev.status === 'clear' ? 'clear' : t.level;
-    const icon = ev.status === 'clear' ? clearSVG('#7dd3fc', 24)
-      : t.marker === 'drone' ? droneSVG(t.color, 24) : missileSVG(t.color, 24);
-    const hh = ev.at.toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
-    const label = ev.status === 'clear' ? 'ОТБОЙ' : t.label;
-    return `<div class="ev ${lvl}" data-lat="${ev.lat ?? ''}" data-lon="${ev.lon ?? ''}">
-      <span class="icon">${icon}</span>
-      <span class="time">${hh}</span>
-      <span class="region">${ev.text ? ev.text : (ev.region || '—')}</span>
-      <span class="tag">${label}</span>
-    </div>`;
-  }).join('');
-  box.querySelectorAll('.ev').forEach(el => {
-    el.onclick = () => {
-      const lat = parseFloat(el.dataset.lat), lon = parseFloat(el.dataset.lon);
-      if (!isNaN(lat) && !isNaN(lon)) map.flyTo([lat, lon], 9, { duration:1.2 });
-    };
-  });
+/* ═══ попап региона ═══ */
+function regionInfo(name, layer) {
+  const evs = events24.filter(e => e.region === name);
+  const yel = evs.filter(e => e.level === 1).length;
+  const red = evs.filter(e => e.level === 2).length;
+  const lvl = Math.max(0, ...evs.map(e => e.level));
+  const last = evs[0]
+    ? new Date(evs[0].created_at).toLocaleString('ru',
+        { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    : '—';
+  layer.bindPopup(`
+    <div class="pp-title">${name}</div>
+    <div class="pp-row">Статус: <b>${lvl === 2 ? 'тревога' :
+      lvl === 1 ? 'БПЛА по сводкам' : 'спокойно'}</b></div>
+    <div class="pp-row">Событий за 24 ч: <b>${evs.length}</b></div>
+    <div class="pp-row">По сводкам (жёлтые): <b>${yel}</b></div>
+    <div class="pp-row">Тревоги (красные): <b>${red}</b></div>
+    <div class="pp-row">Оценка БПЛА в воздухе: <b>~${yel || (lvl === 2 ? 1 : 0)}</b></div>
+    <div class="pp-row">Последнее: <b>${last}</b></div>
+    <div class="pp-note">Оценка количества — приблизительная, по числу
+      сообщений за 24 часа.</div>`).openPopup();
 }
 
-/* ---------- ЗВУК ---------- */
+/* ═══ лента событий ═══ */
+function renderEvents(active) {
+  const tab = document.getElementById('tabEv');
+  const items = [];
 
-let audioCtx = null;
-function ensureAudio() {
-  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+  for (const a of (active || [])) {
+    if (!a.state || a.state === 'clear') continue;
+    if (a.state === 'missile' && !S.msl) continue;
+    if (a.state !== 'missile' && !S.uav) continue;
+    const nm = codeName[a.region] || a.region;
+    items.push({ lv: 2, text: `${STATE_NAME[a.state]} — ${nm}`, time: 'сейчас' });
+  }
+  for (const e of events24) {
+    if (e.level === 1 && !S.yel) continue;
+    const t = new Date(e.created_at).toLocaleString('ru',
+      { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    items.push({ lv: e.level,
+      text: e.level === 2 ? `Тревога — ${e.region}` : `Зафиксирован БПЛА — ${e.region}`,
+      time: t });
+  }
+
+  if (!items.length) {
+    tab.innerHTML = `<div class="empty">Событий пока нет.<br>
+      Лента наполнится, когда подключим парсер каналов.</div>`;
+    return;
+  }
+
+  tab.innerHTML = items.slice(0, 80).map(i => `
+    <div class="ev ${i.lv === 2 ? 'warn' : 'info'}">
+      ${i.lv === 2
+        ? `<svg viewBox="0 0 24 24" class="ic-alert"><use href="#alert"/></svg>`
+        : `<svg viewBox="0 0 32 32" class="ic-drone-sm"><use href="#drone"/></svg>`}
+      <span class="r">${i.text}</span>
+      <span class="t">${i.time}</span>
+    </div>`).join('');
 }
-document.addEventListener('click', ensureAudio, { once:true });
-document.addEventListener('touchstart', ensureAudio, { once:true });
 
-function alarmBeep() {
-  if (!cfg.sound || !audioCtx) return;
+/* ═══ интерфейс ═══ */
+function toggleDrawer() { document.getElementById('drawer').classList.toggle('open'); }
+function showTab(tab, e) {
+  if (e) e.stopPropagation();
+  document.getElementById('tabEv').style.display = tab === 'ev' ? '' : 'none';
+  document.getElementById('tabSet').style.display = tab === 'set' ? '' : 'none';
+  btnEv.classList.toggle('active', tab === 'ev');
+  btnSet.classList.toggle('active', tab === 'set');
+}
+
+/* ═══ звук ═══ */
+let lastBeep = 0;
+function beep() {
+  if (Date.now() - lastBeep < 60000) return;
+  lastBeep = Date.now();
   try {
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.connect(g); g.connect(audioCtx.destination);
-    o.type = 'sawtooth'; o.frequency.value = 660;
-    g.gain.setValueAtTime(.12, audioCtx.currentTime);
-    g.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime + .5);
-    o.start(); o.stop(audioCtx.currentTime + .5);
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.frequency.value = 880; g.gain.value = .08;
+    o.start();
+    setTimeout(() => { o.stop(); ctx.close(); }, 350);
   } catch (e) {}
 }
 
-/* ---------- ЦИКЛ ОПРОСА ---------- */
-
-let lastIds = new Set();
-
-async function poll() {
-  const st = document.getElementById('status');
-  const stText = document.getElementById('statusText');
-  st.classList.remove('off');
-  stText.textContent = 'опрос Vinera Radar…';
-  try {
-    const json = await fetchJson();
-    let events;
-    if (Array.isArray(json.events)) {
-      events = json.events.map(normalizeStored);      // формат парсера
-    } else {
-      events = pickArray(json).map(normalizeApiMarker).filter(Boolean); // живой API
-    }
-    const regionFilter = normRegion(cfg.region);
-    events = events
-      .filter(ev => cfg.types.includes(ev.kind) || ev.status === 'clear')
-      .filter(ev => !regionFilter || normRegion(ev.region).includes(regionFilter));
-
-    const fresh = events.filter(ev => ev.status !== 'clear' && !lastIds.has(ev.id + ev.kind));
-    if (fresh.length && lastIds.size) alarmBeep();
-    lastIds = new Set(events.map(ev => ev.id + ev.kind));
-
-    markersLayer.clearLayers();
-    resetRegions();
-    let painted = 0;
-    for (const ev of events) {
-      if (ev.status === 'clear') continue;
-      const t = TYPES[ev.kind] || TYPES.uav;
-      if (paintRegion(ev.region, t.level === 'info' ? 'info' : t.level)) painted++;
-      if (ev.lat != null && ev.lon != null && !isNaN(ev.lat) && !isNaN(ev.lon)) {
-        const icon = L.divIcon({ className:'', iconSize:[46,46],
-          html: t.marker === 'drone' ? droneSVG(t.color) : missileSVG(t.color) });
-        L.marker([ev.lat, ev.lon], { icon }).addTo(markersLayer);
-      }
-    }
-    pushFeed(events);
-    stText.innerHTML = `связь есть · маркеров: <b>${events.length}</b> · областей: <b>${painted}</b>`;
-  } catch (e) {
-    st.classList.add('off');
-    stText.textContent = 'нет связи — ' + e.message;
-    console.error(e);
-  }
-}
-
-let timer = null;
-function startPolling() {
-  if (timer) clearInterval(timer);
-  poll();
-  timer = setInterval(poll, Math.max(15, Math.min(300, cfg.interval)) * 1000);
-}
-
-/* ---------- НИЖНЯЯ ПАНЕЛЬ ---------- */
-
-const btnEvents = document.getElementById('btnEvents');
-const btnSettings = document.getElementById('btnSettings');
-const sheetEvents = document.getElementById('sheetEvents');
-const sheetSettings = document.getElementById('sheetSettings');
-
-function toggleSheet(which) {
-  const showE = which === 'events' && !sheetEvents.classList.contains('open');
-  const showS = which === 'settings' && !sheetSettings.classList.contains('open');
-  sheetEvents.classList.toggle('open', showE);
-  sheetSettings.classList.toggle('open', showS);
-  btnEvents.classList.toggle('active', showE);
-  btnSettings.classList.toggle('active', showS);
-  if (showS) fillSettings();
-}
-btnEvents.onclick = () => toggleSheet('events');
-btnSettings.onclick = () => toggleSheet('settings');
-
-function fillSettings() {
-  document.getElementById('sRegion').value = cfg.region;
-  document.getElementById('sSound').checked = cfg.sound;
-  document.getElementById('sInterval').value = cfg.interval;
-  const tb = document.getElementById('typeBtns');
-  tb.innerHTML = Object.entries(TYPES).map(([k, t]) =>
-    `<div class="typeBtn ${cfg.types.includes(k) ? 'on' : ''}" data-kind="${k}">${t.label}</div>`).join('');
-  tb.querySelectorAll('.typeBtn').forEach(b => {
-    b.onclick = () => {
-      const k = b.dataset.kind;
-      if (cfg.types.includes(k)) cfg.types = cfg.types.filter(x => x !== k);
-      else cfg.types.push(k);
-      b.classList.toggle('on');
-      saveCfg();
-      poll();
-    };
-  });
-}
-
-document.getElementById('sSound').onchange = e => { cfg.sound = e.target.checked; saveCfg(); };
-document.getElementById('sRegion').onchange = e => { cfg.region = e.target.value.trim(); saveCfg(); poll(); };
-document.getElementById('sInterval').onchange = e => { cfg.interval = +e.target.value || 30; saveCfg(); startPolling(); };
-
-/* ---------- СТАРТ ---------- */
-
-loadRegions().then(startPolling);
+loadSettings();
 </script>
 </body>
 </html>
