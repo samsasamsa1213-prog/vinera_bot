@@ -177,7 +177,7 @@
 </head>
 <body>
 
-<!-- SVG-иконки, нарисованные вручную -->
+<!-- SVG-иконки -->
 <svg width="0" height="0" style="position:absolute">
   <defs>
     <g id="drone">
@@ -294,13 +294,13 @@ function loadSettings() {
   fSnd.checked = S.snd; fInt.value = S.int;
 }
 
-/* ═══ карта: тёмная подложка БЕЗ ключа + запасной спутник ═══ */
+/* ═══ карта: тёмная Esri БЕЗ ключа + запасной спутник ═══ */
 const map = L.map('map', { zoomControl: false }).setView([55, 45], 4);
 L.control.zoom({ position: 'topright' }).addTo(map);
 
 const darkTiles = L.tileLayer(
-  'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-  { attribution: '&copy; OpenStreetMap, CARTO', subdomains: 'abcd', maxZoom: 19 });
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+  { attribution: 'Esri, Maxar', maxZoom: 16 });
 const satTiles = L.tileLayer(
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
   { attribution: 'Esri, Maxar', maxZoom: 19 });
